@@ -1,0 +1,32 @@
+import type { Medio, PagoNuevo } from '@/api/esquemas';
+import type { Centimos } from '@/lib/dinero';
+
+export const NOMBRE_MEDIO: Record<Medio, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', yape: 'Yape', plin: 'Plin' };
+export const BILLETES: Centimos[] = [1000, 2000, 5000, 10000, 20000];
+
+export const sumarPagos = (pagos: readonly PagoNuevo[]): Centimos => pagos.reduce((s, p) => s + p.monto_centimos, 0);
+export const faltaPagar = (total: Centimos, pagos: readonly PagoNuevo[]): Centimos => total - sumarPagos(pagos);
+export const vueltoDe = (pagos: readonly PagoNuevo[]): Centimos =>
+  pagos.reduce((s, p) => s + (p.recibido_centimos === null ? 0 : p.recibido_centimos - p.monto_centimos), 0);
+
+/** El efectivo cubre hasta lo que falta; lo demás es vuelto. */
+export function pagoEfectivo(recibido: Centimos, falta: Centimos): PagoNuevo | null {
+  if (recibido <= 0 || falta <= 0) return null;
+  return {
+    medio: 'efectivo',
+    monto_centimos: Math.min(recibido, falta),
+    recibido_centimos: recibido,
+    numero_operacion: null,
+  };
+}
+
+/** Tarjeta, Yape y Plin no dan vuelto y exigen el número de operación. */
+export function pagoConOperacion(
+  medio: Exclude<Medio, 'efectivo'>,
+  monto: Centimos | null,
+  operacion: string,
+  falta: Centimos,
+): PagoNuevo | null {
+  if (monto === null || monto <= 0 || monto > falta || !/^[A-Za-z0-9-]{3,20}$/.test(operacion)) return null;
+  return { medio, monto_centimos: monto, recibido_centimos: null, numero_operacion: operacion };
+}
