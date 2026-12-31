@@ -3,13 +3,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { esSimulado } from '@/api/cliente';
 import { baseDesdeDireccion } from '@/api/direccion';
-import { mensajeDeError } from '@/api/errores';
+import { ErrorApi, mensajeDeError } from '@/api/errores';
 import { useSesion } from '@/features/sesion/useSesion';
 import { tema } from '@/tema/tema';
 import { Aviso } from '@/ui/Aviso';
 import { Boton } from '@/ui/Boton';
 import { Campo } from '@/ui/Campo';
 import { Pantalla } from '@/ui/Pantalla';
+import { Seleccion } from '@/ui/Seleccion';
 import { Texto } from '@/ui/Texto';
 
 export default function Vincular() {
@@ -20,8 +21,10 @@ export default function Vincular() {
   const [enviando, setEnviando] = useState(false);
   const [errorDireccion, setErrorDireccion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** El servidor los manda solo si el negocio tiene varios. */
+  const [locales, setLocales] = useState<{ id: string; nombre: string }[]>([]);
 
-  const enviar = async () => {
+  const enviar = async (localId?: string) => {
     if (enviando) return;
     setError(null);
     const base = baseDesdeDireccion(direccion);
@@ -33,9 +36,10 @@ export default function Vincular() {
     }
     setEnviando(true);
     try {
-      await vincular(base, usuario.trim(), clave);
+      await vincular(base, usuario.trim(), clave, localId);
     } catch (e) {
-      setError(mensajeDeError(e));
+      if (e instanceof ErrorApi && e.locales) setLocales(e.locales);
+      else setError(mensajeDeError(e));
       setEnviando(false);
     }
   };
@@ -65,7 +69,8 @@ export default function Vincular() {
           inputMode="url"
         />
         <Campo
-          etiqueta="Usuario"
+          etiqueta="Usuario o correo"
+          inputMode="email"
           value={usuario}
           onChangeText={setUsuario}
           autoCapitalize="none"
@@ -79,9 +84,20 @@ export default function Vincular() {
           error={error}
           secureTextEntry
           autoComplete="current-password"
-          onSubmitEditing={enviar}
+          onSubmitEditing={() => void enviar()}
         />
-        <Boton grande texto="Vincular" onPress={enviar} cargando={enviando} />
+        {locales.length > 0 ? (
+          <View style={estilos.locales}>
+            <Texto tipo="media">¿En qué local está este equipo?</Texto>
+            <Seleccion
+              opciones={locales.map((l) => ({ valor: l.id, texto: l.nombre }))}
+              valor={null}
+              onElegir={(id) => void enviar(id)}
+            />
+          </View>
+        ) : (
+          <Boton grande texto="Vincular" onPress={() => void enviar()} cargando={enviando} />
+        )}
       </ScrollView>
     </Pantalla>
   );
@@ -90,4 +106,5 @@ export default function Vincular() {
 const estilos = StyleSheet.create({
   cuerpo: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 18 },
   titulo: { gap: 6, marginBottom: 6 },
+  locales: { gap: 12 },
 });

@@ -38,7 +38,7 @@ test('el tomador de pedidos no cobra: pasa a caja y el pedido se conserva', asyn
   await abrirApp();
   await act(async () => {
     await useSesion.getState().cambiarPersona();
-    await useSesion.getState().ingresar('2468');
+    await useSesion.getState().ingresar('per_luis', '2468');
   });
   await armarPedido();
   await tocar('Continuar');

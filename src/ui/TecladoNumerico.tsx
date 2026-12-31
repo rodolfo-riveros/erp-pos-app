@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 
 import { Icono } from './Icono';
 import { Texto } from './Texto';
@@ -35,7 +35,7 @@ export function TecladoNumerico({ onDigito, onBorrar, deshabilitado }: Props) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   teclado: { gap: 10 },
   fila: { flexDirection: 'row', gap: 10 },
   hueco: { flex: 1 },
@@ -51,4 +51,4 @@ const estilos = StyleSheet.create({
   },
   presionada: { backgroundColor: tema.color.borde },
   apagada: { opacity: 0.45 },
-});
+}));

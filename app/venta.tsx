@@ -1,20 +1,27 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
-import { mensajeDeError } from '@/api/errores';
-import { anularVenta } from '@/api/servicios';
+import { ErrorRed, mensajeDeError } from '@/api/errores';
+import { anularVenta, leerAutorizadores } from '@/api/servicios';
 import { EstadoSunat } from '@/features/impresion/EstadoSunat';
 import { VistaTicket } from '@/features/impresion/VistaTicket';
 import { enviarWhatsapp } from '@/features/impresion/enviarWhatsapp';
 import { componerTicket } from '@/features/impresion/ticket';
+import { LARGO_PIN } from '@/features/sesion/pin';
 import { useImpresion } from '@/features/impresion/useImpresion';
-import { tema } from '@/tema/tema';
-import { Aviso } from '@/ui/Aviso';
+import { crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { Campo } from '@/ui/Campo';
 import { Pantalla } from '@/ui/Pantalla';
+import { Seleccion } from '@/ui/Seleccion';
+import { Texto } from '@/ui/Texto';
+import { tostada, useTostadaSi } from '@/ui/tostadas';
+
+/** Sin respuesta no se sabe si se anuló: repetir es seguro, el ERP no la anula dos veces. */
+const errorAlAnular = (e: unknown) =>
+  e instanceof ErrorRed ? 'No llegó la respuesta. Toque otra vez Anular venta: no se anulará dos veces.' : mensajeDeError(e);
 
 /** Comprobante de una venta ya cobrada: ver, reimprimir, enviar o anular con autorización. */
 export default function VentaPantalla() {
@@ -25,20 +32,30 @@ export default function VentaPantalla() {
   const estado = useImpresion((s) => s.estado);
   const imprimir = useImpresion((s) => s.imprimir);
   const actualizarVenta = useImpresion((s) => s.actualizarVenta);
-  const [aviso, setAviso] = useState<string | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [pin, setPin] = useState('');
+  const [elegido, setElegido] = useState<string | null>(null);
+
+  const autorizadores = useQuery({ queryKey: ['autorizadores'], queryFn: leerAutorizadores, enabled: anulando });
+  const personas = autorizadores.data?.personas ?? [];
+  const autoriza = elegido ?? (personas.length === 1 ? personas[0]!.id : null);
 
   const anular = useMutation({
-    mutationFn: () => anularVenta(id, pin, motivo.trim()),
+    mutationFn: () => anularVenta(id, autoriza ?? '', pin, motivo.trim()),
     onSuccess: (venta) => {
       actualizarVenta(venta);
       setAnulando(false);
+      tostada({ tipo: 'exito', titulo: 'Venta anulada' });
       void consultas.invalidateQueries({ queryKey: ['caja'] });
     },
-    onError: () => setPin(''),
+    onError: (e) => {
+      if (e instanceof ErrorRed) return;
+      setPin('');
+    },
   });
+
+  useTostadaSi('autorizadores', autorizadores.isError ? { tipo: 'error', titulo: mensajeDeError(autorizadores.error) } : null);
 
   if (!reciente) return <Redirect href="/" />;
   const { documento, venta, impreso } = reciente;
@@ -46,22 +63,26 @@ export default function VentaPantalla() {
   const anulada = venta.estado === 'anulada';
 
   const mandar = async () => {
-    setAviso(null);
     try {
       await imprimir(id);
-      setAviso(ajustes?.conexion === 'pantalla' ? 'Impresión de prueba: no se usó papel.' : 'Enviado a la ticketera.');
+      const titulo = ajustes?.conexion === 'pantalla' ? 'Impresión de prueba: no se usó papel' : 'Enviado a la ticketera';
+      tostada({ id: 'imprimir', tipo: 'exito', icono: 'impresora', titulo });
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se pudo imprimir.');
+      const detalle = e instanceof Error ? e.message : undefined;
+      tostada({ id: 'imprimir', tipo: 'error', icono: 'impresora', titulo: 'No se pudo imprimir', detalle });
     }
   };
 
   return (
     <Pantalla angosta titulo={`Pedido ${documento.numero_pedido}`} onAtras={() => router.back()}>
       <ScrollView contentContainerStyle={estilos.cuerpo} keyboardShouldPersistTaps="handled">
-        {anulada ? <Aviso titulo="Venta anulada" /> : null}
+        {anulada ? (
+          <Texto tipo="fuerte" tamano={20} color={tema.color.error}>
+            Venta anulada
+          </Texto>
+        ) : null}
         <EstadoSunat estado={venta.comprobante.estado} />
         <VistaTicket ticket={componerTicket(documento, papel, impreso)} papel={papel} />
-        {aviso ? <Aviso icono="impresora" titulo={aviso} /> : null}
         {ajustes ? (
           <Boton
             grande
@@ -78,18 +99,25 @@ export default function VentaPantalla() {
         {anulada ? null : anulando ? (
           <View style={estilos.anular}>
             <Campo etiqueta="Motivo de la anulación" value={motivo} onChangeText={setMotivo} maxLength={120} />
+            {autorizadores.isSuccess && personas.length === 0 ? (
+              <Texto color={tema.color.aviso}>
+                Nadie puede autorizar todavía. El dueño o un administrador debe poner su PIN en el sistema, en Mi cuenta.
+              </Texto>
+            ) : null}
+            {personas.length > 0 ? <Texto tipo="media">¿Quién autoriza?</Texto> : null}
+            <Seleccion fila opciones={personas.map((p) => ({ valor: p.id, texto: p.nombre }))} valor={autoriza} onElegir={setElegido} />
             <Campo
               etiqueta="PIN de administrador"
               value={pin}
-              onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
+              onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, LARGO_PIN))}
               inputMode="numeric"
               secureTextEntry
-              error={anular.isError ? mensajeDeError(anular.error) : null}
+              error={anular.isError ? errorAlAnular(anular.error) : null}
             />
             <Boton
               texto="Anular venta"
               onPress={() => anular.mutate()}
-              deshabilitado={motivo.trim().length < 3 || pin.length < 4}
+              deshabilitado={!autoriza || motivo.trim().length < 3 || pin.length < LARGO_PIN}
               cargando={anular.isPending}
             />
             <Boton variante="texto" texto="No anular" onPress={() => setAnulando(false)} />
@@ -102,7 +130,7 @@ export default function VentaPantalla() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   cuerpo: { padding: 16, gap: 14 },
   anular: { gap: 12, padding: 16, borderRadius: tema.radio.medio, backgroundColor: tema.color.superficie, borderWidth: 1, borderColor: tema.color.borde },
-});
+}));

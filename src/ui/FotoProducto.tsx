@@ -4,9 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { origenFoto } from '@/api/simulado/fotos';
-import { tema } from '@/tema/tema';
+import { MARCA_INICIAL, tema } from '@/tema/tema';
 
-const { marca, tinta, acento } = tema.color;
+const { tinta } = tema.color;
+const { marca, acento } = MARCA_INICIAL;
 
 const pierna = `<g transform="rotate(38 50 50)"><rect x="45" y="58" width="10" height="30" rx="5" fill="#F1D9AE"/><circle cx="44" cy="89" r="6" fill="#F1D9AE"/><circle cx="56" cy="89" r="6" fill="#F1D9AE"/><path d="M50 6c18 0 26 16 24 31-2 15-13 28-24 28S28 52 26 37C24 22 32 6 50 6z" fill="#C8641B"/><path d="M66 20c5 14-2 32-13 42 11-3 20-14 21-26 1-6-2-13-8-16z" fill="#A34A12"/><path d="M36 28c2-7 7-11 13-12" fill="none" stroke="#F3AE5B" stroke-width="5" stroke-linecap="round"/></g>`;
 const pecho = `<path d="M10 54c0-22 19-34 40-32 24 2 40 14 39 34-1 15-18 23-39 23S10 71 10 54z" fill="#A34A12"/><path d="M10 50c0-20 19-31 40-29 24 2 40 13 39 31-1 14-18 20-39 20S10 66 10 50z" fill="#D0701F"/><path d="M28 34l16 32M46 30l16 34M64 34l12 24" stroke="#8A3A0C" stroke-width="5" stroke-linecap="round"/>`;

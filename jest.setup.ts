@@ -1,3 +1,5 @@
+// Las pruebas usan siempre el servidor simulado, diga lo que diga .env.
+process.env.EXPO_PUBLIC_API_MODO = 'simulado';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -23,3 +25,5 @@ jest.mock('expo-speech-recognition', () => ({
   useSpeechRecognitionEvent: () => {},
   ExpoSpeechRecognitionModule: { isRecognitionAvailable: () => false, abort: () => {}, stop: () => {}, start: () => {} },
 }));
+// jest-expo simula Expo Go; las pruebas cubren la app instalada, que sí trae ticketera y dictado.
+jest.mock('expo/src/environment/ExpoGo', () => ({ isRunningInExpoGo: () => false, getExpoGoProjectConfig: () => null }));

@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 
 import { Icono, type NombreIcono } from './Icono';
 
@@ -22,7 +22,7 @@ export function BotonIcono({ icono, etiqueta, onPress, suave, color }: Props) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   base: {
     width: tema.toque,
     height: tema.toque,
@@ -31,4 +31,4 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
   },
   suave: { backgroundColor: tema.color.controlSuave, borderRadius: tema.radio.chico },
-});
+}));

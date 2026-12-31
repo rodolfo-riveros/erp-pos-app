@@ -10,11 +10,11 @@ prepararPruebas();
 test('ingreso: vincula el equipo y entra con PIN', async () => {
   await abrirApp({ conPersona: false });
   await fireEvent.changeText(await screen.findByLabelText('Dirección del negocio'), ACCESO_DEMO.direccion);
-  await fireEvent.changeText(screen.getByLabelText('Usuario'), ACCESO_DEMO.usuario);
+  await fireEvent.changeText(screen.getByLabelText('Usuario o correo'), ACCESO_DEMO.usuario);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), ACCESO_DEMO.clave);
   await tocar('Vincular');
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Rosa, Caja' }));
   for (const d of '1234') await tocar(d);
-  await tocar('Entrar');
   expect(await screen.findByRole('button', { name: 'Nuevo pedido' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Rosa' })).toBeOnTheScreen();
 });

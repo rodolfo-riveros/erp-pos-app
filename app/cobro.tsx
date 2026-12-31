@@ -1,19 +1,20 @@
 import * as Crypto from 'expo-crypto';
+import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { useCaja, useConfiguracion } from '@/api/consultas';
 import type { Medio, PagoNuevo } from '@/api/esquemas';
 import { aItems, totalProvisional } from '@/features/carrito/carrito';
 import { usePedido } from '@/features/carrito/usePedido';
 import { crearIntento } from '@/features/cobro/cobrar';
-import { BILLETES, NOMBRE_MEDIO, faltaPagar, pagoConOperacion, pagoEfectivo, sumarPagos } from '@/features/cobro/pagos';
+import { NOMBRE_MEDIO, faltaPagar, pagoConOperacion, pagoEfectivo, sugerirEfectivo, sumarPagos } from '@/features/cobro/pagos';
 import { useCobro } from '@/features/cobro/useCobro';
 import { NOMBRE_COMPROBANTE, aComprobante, errorComprobante } from '@/features/comprobante/comprobante';
 import { useSesion } from '@/features/sesion/useSesion';
-import { formatearSoles, leerMonto } from '@/lib/dinero';
-import { ANCHO_TABLETA, tema } from '@/tema/tema';
+import { formatearSoles, leerMonto, type Centimos } from '@/lib/dinero';
+import { ANCHO_TABLETA, crearEstilos, tema } from '@/tema/tema';
 import { Aviso } from '@/ui/Aviso';
 import { Boton } from '@/ui/Boton';
 import { BotonIcono } from '@/ui/BotonIcono';
@@ -22,12 +23,16 @@ import { CodigoQr } from '@/ui/CodigoQr';
 import { Pantalla } from '@/ui/Pantalla';
 import { Seleccion } from '@/ui/Seleccion';
 import { Texto } from '@/ui/Texto';
+import { useTostadaSi } from '@/ui/tostadas';
 
 const TEXTO_CONFIRMAR: Record<Exclude<Medio, 'efectivo'>, string> = {
   tarjeta: 'Pago aprobado',
   yape: 'El Yape llegó',
   plin: 'El Plin llegó',
 };
+
+/** Como se escribe en un campo: sin "S/" ni comas. */
+const enTexto = (monto: Centimos) => formatearSoles(monto).replace(/S\/ |,/g, '');
 
 export default function Cobro() {
   const tableta = useWindowDimensions().width >= ANCHO_TABLETA;
@@ -37,11 +42,13 @@ export default function Cobro() {
   const enLinea = useSesion((s) => s.enLinea);
   const caja = useCaja();
   const configuracion = useConfiguracion();
-  const medios = configuracion.data?.medios_pago ?? [{ medio: 'efectivo' as const, qr: null }];
+  const medios = configuracion.data?.medios_pago ?? [{ medio: 'efectivo' as const, qr: null, qr_url: null }];
 
   const [pagos, setPagos] = useState<PagoNuevo[]>([]);
-  const [medio, setMedio] = useState<Medio>('efectivo');
-  const [recibido, setRecibido] = useState(0);
+  const [elegido, setMedio] = useState<Medio>('efectivo');
+  // El negocio puede no aceptar efectivo, o quitar un medio mientras se cobra.
+  const medio = medios.some((m) => m.medio === elegido) ? elegido : (medios[0]?.medio ?? 'efectivo');
+  const [recibidoTexto, setRecibidoTexto] = useState('');
   const [montoTexto, setMontoTexto] = useState<string | null>(null);
   const [operacion, setOperacion] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -49,28 +56,40 @@ export default function Cobro() {
   const enviado = useRef(false);
 
   const total = totalProvisional(pedido.lineas);
+  const bloqueo = !enLinea ? 'red' : caja.data && !caja.data.abierta ? 'caja' : null;
+  // Sin conexión avisa la app entera; aquí solo falta la caja.
+  useTostadaSi(
+    'caja',
+    bloqueo === 'caja' ? { tipo: 'aviso', icono: 'caja', titulo: 'La caja está cerrada', detalle: 'Ábrala para poder cobrar.' } : null,
+  );
+
   if (pedido.lineas.length === 0) return <Redirect href="/" />;
   if (errorComprobante(comprobante, total)) return <Redirect href="/comprobante" />;
 
   const falta = faltaPagar(total, pagos);
   const efectivo = medio === 'efectivo';
+  const recibido = leerMonto(recibidoTexto) ?? 0;
   const monto = montoTexto === null ? falta : leerMonto(montoTexto);
   const pago = efectivo ? pagoEfectivo(recibido, falta) : pagoConOperacion(medio, monto, operacion, falta);
   const completa = pago !== null && pago.monto_centimos === falta;
-  const bloqueo = !enLinea ? 'red' : caja.data && !caja.data.abierta ? 'caja' : null;
 
   const limpiarMedio = (nuevo: Medio) => {
     setMedio(nuevo);
-    setRecibido(0);
+    setRecibidoTexto('');
     setMontoTexto(null);
     setOperacion('');
+    setError(null);
+  };
+
+  const recibir = (texto: string) => {
+    setRecibidoTexto(texto);
     setError(null);
   };
 
   const confirmar = () => {
     if (enviado.current) return;
     if (!pago) {
-      if (efectivo) setError('Toque los billetes que recibió.');
+      if (efectivo) setError('Elija o escriba cuánto recibió.');
       else if (monto === null || monto <= 0 || monto > falta) setError(`Escriba un monto de hasta ${formatearSoles(falta)}.`);
       else setError('Anote el número de operación (mínimo 3 caracteres).');
       return;
@@ -98,7 +117,7 @@ export default function Cobro() {
     router.replace('/cobrando');
   };
 
-  const qr = medios.find((m) => m.medio === medio)?.qr;
+  const { qr = null, qr_url: qrUrl = null } = medios.find((m) => m.medio === medio) ?? {};
 
   return (
     <Pantalla titulo="Cobro" contexto={NOMBRE_COMPROBANTE[comprobante.tipo]} onAtras={() => router.back()}>
@@ -141,34 +160,12 @@ export default function Cobro() {
           {efectivo ? (
             <>
               <View style={estilos.billetes}>
-                {BILLETES.map((b) => (
-                  <Boton
-                    key={b}
-                    variante="secundario"
-                    texto={`S/ ${b / 100}`}
-                    onPress={() => {
-                      setRecibido(recibido + b);
-                      setError(null);
-                    }}
-                    style={estilos.billete}
-                  />
+                <Boton variante="secundario" texto="Exacto" onPress={() => recibir(enTexto(falta))} style={estilos.billete} />
+                {sugerirEfectivo(falta).map((b) => (
+                  <Boton key={b} variante="secundario" texto={`S/ ${b / 100}`} onPress={() => recibir(enTexto(b))} style={estilos.billete} />
                 ))}
-                <Boton
-                  variante="secundario"
-                  texto="Exacto"
-                  onPress={() => {
-                    setRecibido(falta);
-                    setError(null);
-                  }}
-                  style={estilos.billete}
-                />
               </View>
-              <View style={estilos.recibido}>
-                <Texto tamano={18} style={estilos.flexible}>
-                  Recibido <Texto tipo="fuerte" tamano={18}>{formatearSoles(recibido)}</Texto>
-                </Texto>
-                <Boton variante="texto" texto="Borrar" onPress={() => setRecibido(0)} />
-              </View>
+              <Campo etiqueta="Recibido" value={recibidoTexto} onChangeText={recibir} inputMode="decimal" selectTextOnFocus />
               <View style={estilos.vuelto} accessible accessibilityLiveRegion="polite">
                 <Texto tipo="fuerte" tamano={20}>
                   {recibido >= falta ? 'Vuelto' : 'Falta'}
@@ -182,19 +179,23 @@ export default function Cobro() {
             <>
               {medio === 'tarjeta' ? (
                 <Texto tamano={18}>Cobre en el POS del banco. Cuando salga aprobado, anote el número de operación.</Texto>
-              ) : qr ? (
+              ) : qr || qrUrl ? (
                 <View style={estilos.qr}>
-                  <CodigoQr contenido={qr} tamano={190} />
+                  {qrUrl ? (
+                    <Image source={qrUrl} style={estilos.imagenQr} contentFit="contain" accessibilityLabel={`QR de ${NOMBRE_MEDIO[medio]}`} />
+                  ) : qr ? (
+                    <CodigoQr contenido={qr} tamano={190} />
+                  ) : null}
                   <Texto tipo="media" style={estilos.centro}>
                     Muestre el QR y confirme que el pago llegó. Una captura no es prueba.
                   </Texto>
                 </View>
               ) : (
-                <Aviso titulo={`El negocio no tiene QR de ${NOMBRE_MEDIO[medio]}`} lineas={['Se carga desde el ERP.']} />
+                <Aviso titulo={`El negocio no tiene QR de ${NOMBRE_MEDIO[medio]}`} lineas={['Se carga en el sistema, en App móvil.']} />
               )}
               <Campo
                 etiqueta="Monto"
-                value={montoTexto ?? formatearSoles(falta).replace(/S\/ |,/g, '')}
+                value={montoTexto ?? enTexto(falta)}
                 onChangeText={(t) => {
                   setMontoTexto(t);
                   setError(null);
@@ -217,32 +218,25 @@ export default function Cobro() {
         </ScrollView>
 
         <View style={[estilos.pie, tableta && estilos.pieTableta]}>
-          {bloqueo === 'red' ? (
-            <Aviso icono="sinInternet" titulo="Sin conexión" lineas={['No cobre todavía. El pedido está guardado.']} />
-          ) : null}
-          {bloqueo === 'caja' ? (
-            <Aviso
-              icono="caja"
-              titulo="La caja está cerrada"
-              accion={{ texto: 'Abrir caja', onPress: () => router.push('/caja') }}
-            />
-          ) : null}
+          {bloqueo === 'red' ? <Texto color={tema.color.aviso}>Sin internet: no cobre todavía.</Texto> : null}
           {error ? (
-            <Texto tipo="media" color={tema.color.marca} accessibilityLiveRegion="polite">
+            <Texto tipo="media" color={tema.color.error} accessibilityLiveRegion="polite">
               {error}
             </Texto>
           ) : null}
           <Boton
             grande
             texto={
-              pago && !completa
+              bloqueo === 'caja'
+                ? 'Abrir caja'
+                : pago && !completa
                 ? `Agregar ${formatearSoles(pago.monto_centimos)}`
                 : efectivo
                   ? 'Confirmar pago'
                   : TEXTO_CONFIRMAR[medio]
             }
-            onPress={confirmar}
-            deshabilitado={bloqueo !== null}
+            onPress={bloqueo === 'caja' ? () => router.push('/caja') : confirmar}
+            deshabilitado={bloqueo === 'red'}
           />
         </View>
       </View>
@@ -250,7 +244,7 @@ export default function Cobro() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   flexible: { flex: 1 },
   centro: { textAlign: 'center' },
   columnas: { flex: 1 },
@@ -266,10 +260,10 @@ const estilos = StyleSheet.create({
   },
   billetes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   billete: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 8 },
-  recibido: { flexDirection: 'row', alignItems: 'center' },
   vuelto: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   montoVuelto: { flexShrink: 1 },
   qr: { alignItems: 'center', gap: 10 },
+  imagenQr: { width: 260, height: 260 },
   pie: { padding: 16, gap: 12, backgroundColor: tema.color.superficie, borderTopWidth: 1, borderTopColor: tema.color.borde },
   pieTableta: { width: 380, borderTopWidth: 0, borderLeftWidth: 1, borderLeftColor: tema.color.borde, justifyContent: 'flex-end' },
-});
+}));

@@ -27,11 +27,12 @@ export function gruposDe(producto: Producto, varianteId: string): GrupoOpciones[
   return producto.grupos.filter((g) => !g.variante_ids || g.variante_ids.includes(varianteId));
 }
 
-/** Primer grupo obligatorio sin respuesta, o null si no falta nada. */
+export const elegidasDe = (grupo: GrupoOpciones, opciones: readonly string[]): string[] =>
+  grupo.opciones.map((o) => o.id).filter((id) => opciones.includes(id));
+
+/** Primer grupo al que le faltan respuestas obligatorias, o null si no falta nada. */
 export function grupoPendiente(producto: Producto, varianteId: string, opciones: readonly string[]): GrupoOpciones | null {
-  return (
-    gruposDe(producto, varianteId).find((g) => g.obligatorio && !g.opciones.some((o) => opciones.includes(o.id))) ?? null
-  );
+  return gruposDe(producto, varianteId).find((g) => elegidasDe(g, opciones).length < g.minimo) ?? null;
 }
 
 /** Con texto, busca en toda la carta (nombre y sinónimos); sin texto, filtra por categoría. */

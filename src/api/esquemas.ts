@@ -5,6 +5,27 @@ const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const esquemaRol = z.enum(['cajero', 'tomador', 'administrador']);
 
+const esquemaColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+
+/** Marca con que se pinta la app. La define el negocio en el ERP, en App móvil. */
+export const esquemaNegocio = z.object({
+  id: z.string(),
+  nombre: z.string(),
+  lema: z.string().nullable(),
+  logo_url: z.string().nullable(),
+  portada_url: z.string().nullable(),
+  color_marca: esquemaColor,
+  color_acento: esquemaColor,
+});
+
+/** Qué pregunta la app en cada pedido. */
+export const esquemaOpciones = z.object({
+  atenciones: z.array(z.enum(['aqui', 'llevar'])).min(1),
+  dictado: z.boolean(),
+  pedir_nombre: z.boolean(),
+  sugerir_bebidas: z.boolean(),
+});
+
 export const esquemaVinculacion = z.object({
   token_equipo: z.string().min(1),
   negocio: z.object({ id: z.string(), nombre: z.string() }),
@@ -17,15 +38,21 @@ export const esquemaPersona = z.object({
   puede_cobrar: z.boolean(),
 });
 
+export const esquemaPersonal = z.object({ personas: z.array(esquemaPersona), negocio: esquemaNegocio });
+
+/** Quienes autorizan una anulación con su PIN. */
+export const esquemaAutorizadores = z.object({ personas: z.array(z.object({ id: z.string(), nombre: z.string() })) });
+
 export const esquemaSesion = z.object({ token: z.string().min(1), persona: esquemaPersona });
 
 export const esquemaConfiguracion = z.object({
-  negocio: z.object({ id: z.string(), nombre: z.string(), lema: z.string().nullable() }),
+  negocio: esquemaNegocio,
+  opciones: esquemaOpciones,
   tasas: z
     .array(z.object({ tasa_pb: z.number().int().nonnegative(), desde: fecha, hasta: fecha.nullable() }))
     .min(1),
   medios_pago: z.array(
-    z.object({ medio: z.enum(['efectivo', 'tarjeta', 'yape', 'plin']), qr: z.string().nullable() }),
+    z.object({ medio: z.enum(['efectivo', 'tarjeta', 'yape', 'plin']), qr: z.string().nullable(), qr_url: z.string().nullable() }),
   ),
   /** El negocio puede desactivar la nota de venta desde el ERP. */
   comprobantes: z.array(z.enum(['boleta', 'factura', 'nota_venta'])).min(1),
@@ -44,7 +71,9 @@ const esquemaOpcion = z.object({
 const esquemaGrupoOpciones = z.object({
   id: z.string(),
   pregunta: z.string(),
-  obligatorio: z.boolean(),
+  /** Cuántas opciones se eligen. 1 y 1 = una sola, obligatoria; 0 y 2 = hasta dos extras. */
+  minimo: z.number().int().nonnegative(),
+  maximo: z.number().int().positive(),
   /** Variantes a las que aplica; null = todas. Ej.: la presa solo se pregunta en 1/8 y 1/4. */
   variante_ids: z.array(z.string()).nullable(),
   opciones: z.array(esquemaOpcion).min(1),
@@ -212,6 +241,8 @@ export const esquemaImpresion = z.object({
   resumen_firma: z.string().nullable(),
   leyenda: z.string(),
   pdf_url: z.string().nullable(),
+  /** Despedida que el negocio pone al final del ticket. */
+  mensaje: z.string().nullable().default(null),
 });
 
 export const esquemaRecibido = z.object({ recibido: z.boolean() });
@@ -220,12 +251,16 @@ export const esquemaError = z.object({
   codigo: z.string(),
   mensaje: z.string(),
   intentos_restantes: z.number().int().optional(),
+  /** Con «elegir_local»: los locales donde puede quedar el equipo. */
+  locales: z.array(z.object({ id: z.string(), nombre: z.string() })).optional(),
 });
 
 export type Rol = z.infer<typeof esquemaRol>;
 export type Persona = z.infer<typeof esquemaPersona>;
 export type Sesion = z.infer<typeof esquemaSesion>;
 export type Vinculacion = z.infer<typeof esquemaVinculacion>;
+export type Negocio = z.infer<typeof esquemaNegocio>;
+export type Opciones = z.infer<typeof esquemaOpciones>;
 export type Configuracion = z.infer<typeof esquemaConfiguracion>;
 export type Carta = z.infer<typeof esquemaCarta>;
 export type Producto = z.infer<typeof esquemaProducto>;

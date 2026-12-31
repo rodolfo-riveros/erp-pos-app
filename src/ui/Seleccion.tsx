@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 
 import { Icono } from './Icono';
 import { Texto } from './Texto';
@@ -51,7 +51,7 @@ export function Seleccion<T extends string>({ opciones, valor, onElegir, fila }:
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   fila: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   columna: { gap: 12 },
   opcion: {
@@ -70,4 +70,4 @@ const estilos = StyleSheet.create({
   presionada: { backgroundColor: tema.color.controlSuave },
   texto: { flex: 1 },
   textoFila: { flexShrink: 1 },
-});
+}));

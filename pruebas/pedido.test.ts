@@ -1,4 +1,4 @@
-import { crearCartaDemo } from '@/api/simulado/datos';
+import { CONFIGURACION_DEMO, crearCartaDemo } from '@/api/simulado/datos';
 import {
   agregarLinea,
   aItems,
@@ -16,6 +16,7 @@ import { buscarTarjeta, filtrarTarjetas, tarjetasDe } from '@/features/carta/car
 import { siguientePregunta } from '@/features/preguntas/preguntas';
 
 const carta = crearCartaDemo();
+const { opciones } = CONFIGURACION_DEMO;
 const tarjeta = (p: string, v: string) => buscarTarjeta(carta, p, v)!;
 const cuarto = (opcion = 'opc_pierna') => crearLinea(tarjeta('prd_pollo', 'var_cuarto'), [opcion]);
 const papas = () => crearLinea(tarjeta('prd_papas', 'var_papas'), []);
@@ -84,24 +85,24 @@ describe('preguntas', () => {
 
   test('orden: opción que falta, sugerencia, atención, nombre y resumen', () => {
     const sinPresa = crearLinea(tarjeta('prd_pollo', 'var_cuarto'), []);
-    expect(siguientePregunta(pedido({ lineas: [sinPresa] }), carta)?.tipo).toBe('opcion');
+    expect(siguientePregunta(pedido({ lineas: [sinPresa] }), carta, opciones)?.tipo).toBe('opcion');
     const base = { lineas: [cuarto()] };
-    expect(siguientePregunta(pedido(base), carta)?.tipo).toBe('sugerencia');
-    expect(siguientePregunta(pedido({ ...base, sugerenciaVista: true }), carta)?.tipo).toBe('atencion');
+    expect(siguientePregunta(pedido(base), carta, opciones)?.tipo).toBe('sugerencia');
+    expect(siguientePregunta(pedido({ ...base, sugerenciaVista: true }), carta, opciones)?.tipo).toBe('atencion');
     const conAtencion = { ...base, sugerenciaVista: true, tipoAtencion: 'llevar' as const };
-    expect(siguientePregunta(pedido(conAtencion), carta)?.tipo).toBe('nombre');
-    expect(siguientePregunta(pedido({ ...conAtencion, nombreCliente: '' }), carta)).toBeNull();
+    expect(siguientePregunta(pedido(conAtencion), carta, opciones)?.tipo).toBe('nombre');
+    expect(siguientePregunta(pedido({ ...conAtencion, nombreCliente: '' }), carta, opciones)).toBeNull();
   });
 
   test('no sugiere bebida si ya hay una, ni bebidas agotadas', () => {
-    expect(siguientePregunta(pedido({ lineas: [cuarto(), inca()] }), carta)?.tipo).toBe('atencion');
+    expect(siguientePregunta(pedido({ lineas: [cuarto(), inca()] }), carta, opciones)?.tipo).toBe('atencion');
     const agotada = crearCartaDemo();
     agotada.productos.filter((p) => p.es_bebida).forEach((p) => (p.disponible = false));
-    expect(siguientePregunta(pedido({ lineas: [cuarto()] }), agotada)?.tipo).toBe('atencion');
+    expect(siguientePregunta(pedido({ lineas: [cuarto()] }), agotada, opciones)?.tipo).toBe('atencion');
   });
 
   test('el pollo entero no pregunta la presa', () => {
     const entero = crearLinea(tarjeta('prd_pollo', 'var_entero'), []);
-    expect(siguientePregunta(pedido({ lineas: [entero, inca()] }), carta)?.tipo).toBe('atencion');
+    expect(siguientePregunta(pedido({ lineas: [entero, inca()] }), carta, opciones)?.tipo).toBe('atencion');
   });
 });

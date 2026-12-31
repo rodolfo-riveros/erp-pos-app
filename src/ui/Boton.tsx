@@ -1,6 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 
 import { Icono, type NombreIcono } from './Icono';
 import { Texto } from './Texto';
@@ -17,14 +17,14 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-const COLOR: Record<Variante, { fondo: string; presionado: string; letra: string }> = {
+const colores = (): Record<Variante, { fondo: string; presionado: string; letra: string }> => ({
   principal: { fondo: tema.color.marca, presionado: tema.color.marcaPresionada, letra: tema.color.sobreMarca },
   secundario: { fondo: tema.color.superficie, presionado: tema.color.controlSuave, letra: tema.color.tinta },
   texto: { fondo: 'transparent', presionado: tema.color.controlSuave, letra: tema.color.marca },
-};
+});
 
 export function Boton({ texto, onPress, variante = 'principal', icono, grande, deshabilitado, cargando, style }: Props) {
-  const c = COLOR[variante];
+  const c = colores()[variante];
   const inactivo = !!deshabilitado || !!cargando;
   const letra = deshabilitado ? tema.color.apagado : c.letra;
   return (
@@ -55,7 +55,7 @@ export function Boton({ texto, onPress, variante = 'principal', icono, grande, d
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   base: {
     minHeight: tema.toque,
     borderRadius: tema.radio.medio,
@@ -67,4 +67,4 @@ const estilos = StyleSheet.create({
   borde: { borderWidth: 1, borderColor: tema.color.borde },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   texto: { flexShrink: 1 },
-});
+}));

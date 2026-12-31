@@ -1,5 +1,6 @@
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useCallback, useState } from 'react';
+
+import { reconocedor, useEventoVoz } from './reconocedor';
 
 const MENSAJES: Record<string, string> = {
   'not-allowed': 'Falta el permiso de micrófono. Puede escribir el pedido.',
@@ -10,20 +11,20 @@ const MENSAJES: Record<string, string> = {
   'speech-timeout': 'No se escuchó nada. Toque el micrófono y hable cerca.',
 };
 
-/** Reconocimiento de voz del equipo. `alTerminar` recibe el texto final, nunca el audio. */
-export function useDictado(frases: string[], alTerminar: (texto: string) => void) {
+/** Reconocimiento de voz del equipo. `alTerminar` recibe las formas en que se pudo oír la frase, nunca el audio. */
+export function useDictado(frases: string[], alTerminar: (textos: string[]) => void) {
   const [oyendo, setOyendo] = useState(false);
   const [texto, setTexto] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  useSpeechRecognitionEvent('start', () => setOyendo(true));
-  useSpeechRecognitionEvent('end', () => setOyendo(false));
-  useSpeechRecognitionEvent('result', (e) => {
+  useEventoVoz('start', () => setOyendo(true));
+  useEventoVoz('end', () => setOyendo(false));
+  useEventoVoz('result', (e) => {
     const dicho = e.results[0]?.transcript ?? '';
     setTexto(dicho);
-    if (e.isFinal && dicho) alTerminar(dicho);
+    if (e.isFinal && dicho) alTerminar(e.results.map((r) => r.transcript).filter(Boolean));
   });
-  useSpeechRecognitionEvent('error', (e) => {
+  useEventoVoz('error', (e) => {
     setOyendo(false);
     if (e.error !== 'aborted') setError(MENSAJES[e.error] ?? 'No se pudo escuchar. Pruebe de nuevo o escriba el pedido.');
   });
@@ -32,28 +33,33 @@ export function useDictado(frases: string[], alTerminar: (texto: string) => void
     setError(null);
     setTexto('');
     try {
-      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+      if (!reconocedor?.isRecognitionAvailable()) {
         setError(MENSAJES['service-not-allowed']!);
         return;
       }
-      const permiso = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      const permiso = await reconocedor.requestPermissionsAsync();
       if (!permiso.granted) {
         setError(MENSAJES['not-allowed']!);
         return;
       }
-      ExpoSpeechRecognitionModule.start({
+      reconocedor.start({
         lang: 'es-PE',
         interimResults: true,
-        maxAlternatives: 1,
+        maxAlternatives: 5,
         continuous: false,
         contextualStrings: frases,
+        // Deja pensar al cliente: una pausa corta no corta el pedido.
+        androidIntentOptions: {
+          EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2500,
+          EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 2500,
+        },
       });
     } catch {
       setError('No se pudo usar el micrófono. Puede escribir el pedido.');
     }
   }, [frases]);
 
-  const detener = useCallback(() => ExpoSpeechRecognitionModule.stop(), []);
-  const cancelar = useCallback(() => ExpoSpeechRecognitionModule.abort(), []);
+  const detener = useCallback(() => reconocedor?.stop(), []);
+  const cancelar = useCallback(() => reconocedor?.abort(), []);
   return { oyendo, texto, error, empezar, detener, cancelar };
 }

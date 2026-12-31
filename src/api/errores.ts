@@ -5,6 +5,7 @@ export class ErrorApi extends Error {
     readonly codigo: string,
     mensaje: string,
     readonly intentosRestantes?: number,
+    readonly locales?: { id: string; nombre: string }[],
   ) {
     super(mensaje);
     this.name = 'ErrorApi';

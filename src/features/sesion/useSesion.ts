@@ -8,6 +8,7 @@ import { borrarCartaGuardada, ingresarConPin, vincularEquipo } from '@/api/servi
 import { usePedido } from '@/features/carrito/usePedido';
 import { useCobro } from '@/features/cobro/useCobro';
 import { useImpresion } from '@/features/impresion/useImpresion';
+import { useNegocio } from '@/features/negocio/useNegocio';
 import { clienteConsultas } from '@/lib/consultas';
 
 const CLAVE_EQUIPO = 'erp-pos.equipo';
@@ -32,8 +33,8 @@ type EstadoSesion = {
   sesion: Sesion | null;
   enLinea: boolean;
   restaurar: () => Promise<void>;
-  vincular: (base: string, usuario: string, clave: string) => Promise<void>;
-  ingresar: (pin: string) => Promise<void>;
+  vincular: (base: string, usuario: string, clave: string, localId?: string) => Promise<void>;
+  ingresar: (personaId: string, pin: string) => Promise<void>;
   /** Vuelve al PIN. El pedido en curso se conserva. */
   cambiarPersona: () => Promise<void>;
   desvincular: () => Promise<void>;
@@ -47,18 +48,19 @@ export const useSesion = create<EstadoSesion>()((set, get) => ({
   restaurar: async () => {
     const equipo = await leer(CLAVE_EQUIPO, esquemaEquipo);
     const sesion = equipo ? await leer(CLAVE_SESION, esquemaSesion) : null;
+    if (equipo) await useNegocio.getState().restaurar();
     set({ equipo, sesion, lista: true });
   },
-  vincular: async (base, usuario, clave) => {
-    const r = await vincularEquipo(base, usuario, clave);
+  vincular: async (base, usuario, clave, localId) => {
+    const r = await vincularEquipo(base, usuario, clave, localId ?? null);
     const equipo: Equipo = { base, token: r.token_equipo, negocioId: r.negocio.id, negocio: r.negocio.nombre };
     await SecureStore.setItemAsync(CLAVE_EQUIPO, JSON.stringify(equipo));
     set({ equipo });
   },
-  ingresar: async (pin) => {
+  ingresar: async (personaId, pin) => {
     const { equipo } = get();
     if (!equipo) return;
-    const sesion = await ingresarConPin(pin, equipo.token);
+    const sesion = await ingresarConPin(personaId, pin, equipo.token);
     await SecureStore.setItemAsync(CLAVE_SESION, JSON.stringify(sesion));
     set({ sesion });
   },
@@ -77,6 +79,7 @@ export const useSesion = create<EstadoSesion>()((set, get) => ({
       SecureStore.deleteItemAsync(CLAVE_SESION),
       SecureStore.deleteItemAsync(CLAVE_EQUIPO),
       borrarCartaGuardada(),
+      useNegocio.getState().olvidar(),
     ]);
   },
 }));

@@ -1,8 +1,8 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { formatearSoles } from '@/lib/dinero';
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 import { FotoProducto } from '@/ui/FotoProducto';
 import { Icono } from '@/ui/Icono';
 import { Texto } from '@/ui/Texto';
@@ -68,7 +68,7 @@ export const TarjetaProducto = memo(function TarjetaProducto({ tarjeta, unidades
   );
 });
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   caja: {
     flex: 1,
     backgroundColor: tema.color.superficie,
@@ -107,4 +107,4 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -6,6 +6,7 @@ import { useCarta } from '@/api/consultas';
 import { mensajeDeError } from '@/api/errores';
 import { crearLinea } from '@/features/carrito/carrito';
 import { usePedido } from '@/features/carrito/usePedido';
+import { useNegocio } from '@/features/negocio/useNegocio';
 import { MarcoPregunta } from '@/features/preguntas/Pregunta';
 import { PreguntaOpcion } from '@/features/preguntas/PreguntaOpcion';
 import { siguientePregunta } from '@/features/preguntas/preguntas';
@@ -19,15 +20,23 @@ import { Cargando, Pantalla } from '@/ui/Pantalla';
 export default function Preguntas() {
   const carta = useCarta();
   const pedido = usePedido();
+  const opciones = useNegocio((s) => s.opciones);
   const [nombre, setNombre] = useState('');
-  const pregunta = carta.data ? siguientePregunta(pedido, carta.data) : null;
+  const pregunta = carta.data ? siguientePregunta(pedido, carta.data, opciones) : null;
   const terminado = carta.data !== undefined && pregunta === null;
+
+  // Con una sola forma de atención no hay nada que preguntar.
+  const unica = opciones.atenciones.length === 1 ? opciones.atenciones[0] : undefined;
+  const { atencion } = pedido;
+  useEffect(() => {
+    if (unica) atencion(unica);
+  }, [unica, atencion]);
 
   useEffect(() => {
     if (terminado) router.replace('/resumen');
   }, [terminado]);
 
-  const atras = () => (pregunta?.tipo === 'nombre' ? pedido.atencion(null) : router.back());
+  const atras = () => (pregunta?.tipo === 'nombre' && !unica ? pedido.atencion(null) : router.back());
 
   if (!pregunta) {
     return (
@@ -51,10 +60,11 @@ export default function Preguntas() {
     <Pantalla angosta onAtras={atras} contexto={pregunta.tipo === 'opcion' ? pregunta.linea.nombre : undefined}>
       {pregunta.tipo === 'opcion' ? (
         <PreguntaOpcion
+          key={`${pregunta.linea.clave}/${pregunta.grupo.id}`}
           grupo={pregunta.grupo}
-          onElegir={(opcion) => {
+          onElegir={(nuevas) => {
             const { linea, tarjeta } = pregunta;
-            const nueva = crearLinea(tarjeta, [...linea.opciones, opcion], linea.cantidad);
+            const nueva = crearLinea(tarjeta, [...linea.opciones, ...nuevas], linea.cantidad);
             pedido.reemplazar(linea.clave, { ...nueva, nota: linea.nota });
           }}
         />

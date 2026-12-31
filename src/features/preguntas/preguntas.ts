@@ -1,4 +1,4 @@
-import type { Carta, GrupoOpciones } from '@/api/esquemas';
+import type { Carta, GrupoOpciones, Opciones } from '@/api/esquemas';
 import type { Linea } from '@/features/carrito/carrito';
 import type { Pedido } from '@/features/carrito/usePedido';
 import { buscarTarjeta, grupoPendiente, type Tarjeta } from '@/features/carta/carta';
@@ -19,17 +19,17 @@ export function bebidasSugeridas(pedido: Pick<Pedido, 'lineas'>, carta: Carta): 
 }
 
 /** Decide la siguiente pregunta, o null si ya se puede mostrar el resumen. */
-export function siguientePregunta(pedido: Pedido, carta: Carta): Pregunta | null {
+export function siguientePregunta(pedido: Pedido, carta: Carta, opciones: Opciones): Pregunta | null {
   for (const linea of pedido.lineas) {
     const tarjeta = buscarTarjeta(carta, linea.productoId, linea.varianteId);
     const grupo = tarjeta && grupoPendiente(tarjeta.producto, linea.varianteId, linea.opciones);
     if (tarjeta && grupo) return { tipo: 'opcion', linea, tarjeta, grupo };
   }
-  if (!pedido.sugerenciaVista) {
+  if (opciones.sugerir_bebidas && !pedido.sugerenciaVista) {
     const bebidas = bebidasSugeridas(pedido, carta);
     if (bebidas.length > 0) return { tipo: 'sugerencia', bebidas };
   }
-  if (pedido.tipoAtencion === null) return { tipo: 'atencion' };
-  if (pedido.nombreCliente === null) return { tipo: 'nombre' };
+  if (pedido.tipoAtencion === null && opciones.atenciones.length > 1) return { tipo: 'atencion' };
+  if (opciones.pedir_nombre && pedido.nombreCliente === null) return { tipo: 'nombre' };
   return null;
 }

@@ -2,7 +2,7 @@ import { crearCartaDemo } from '@/api/simulado/datos';
 import { crearLinea, type Linea } from '@/features/carrito/carrito';
 import { buscarTarjeta } from '@/features/carta/carta';
 import { aplicarVoz } from '@/features/voz/aplicarVoz';
-import { interpretar } from '@/features/voz/interpretar';
+import { interpretar, interpretarMejor } from '@/features/voz/interpretar';
 
 const carta = crearCartaDemo();
 const linea = (p: string, v: string, o: string[] = [], n = 1) => crearLinea(buscarTarjeta(carta, p, v)!, o, n);
@@ -91,5 +91,55 @@ describe('formas reales de dictar', () => {
   test('silencio o ruido no propone nada', () => {
     expect(decir('')).toMatchObject({ lineas: [], noEntendido: [] });
     expect(decir('por favor')).toMatchObject({ lineas: [], noEntendido: [] });
+  });
+});
+
+describe('dictado inteligente', () => {
+  test.each([
+    ['dos cuartos uno pierna y otro pecho', ['1 var_cuarto opc_pierna', '1 var_cuarto opc_pecho']],
+    ['eh a ver, un cuarto este de pecho', ['1 var_cuarto opc_pecho']],
+    ['otro cuarto de pollo', ['1 var_cuarto']],
+    ['un par de cuartos de pecho', ['2 var_cuarto opc_pecho']],
+    ['media docena de alitas', ['6 var_alitas']],
+    ['para la mesa tres dos cuartos de pecho', ['2 var_cuarto opc_pecho']],
+    ['un cuarto de poyo pecho y una hinca cola de litro', ['1 var_cuarto opc_pecho', '1 var_inca_litro']],
+    ['una inca personal', ['1 var_inca_personal']],
+    ['medio pollito con doble papa', ['1 var_medio doble papa']],
+    ['un cuarto pecho jugoso con bastante ají', ['1 var_cuarto opc_pecho jugoso, bastante aji']],
+    ['un cuarto pierna con ensalada aparte', ['1 var_cuarto opc_pierna ensalada aparte']],
+    ['dos cuartos no perdón tres cuartos', ['3 var_cuarto']],
+    ['dos cuartos pierna, no, perdón, tres', ['3 var_cuarto opc_pierna']],
+    ['un cuarto pierna no perdón pecho', ['1 var_cuarto opc_pecho']],
+  ])('«%s»', (frase, esperado) => {
+    expect(resumir(frase)).toEqual(esperado);
+    expect(decir(frase).noEntendido).toEqual([]);
+  });
+
+  test.each(['cancela la inca kola', 'ya no quiero la inca', 'quítale la gaseosa', 'anula la inca kola'])('«%s» quita, nunca agrega', (frase) => {
+    const pedido = [cuarto, inca];
+    const r = decir(frase, pedido);
+    expect(r).toMatchObject({ accion: 'quitar', noEntendido: [] });
+    expect(aplicarVoz(r, {}, pedido, carta)).toEqual([cuarto]);
+  });
+
+  test('«borra todo» propone quitar todo el pedido', () => {
+    const r = decir('borra todo', [cuarto, inca]);
+    expect(aplicarVoz(r, {}, [cuarto, inca], carta)).toEqual([]);
+  });
+
+  test('toma el nombre del cliente y la atención sin confundirlos con productos', () => {
+    expect(decir('un cuarto pierna para llevar a nombre de José')).toMatchObject({ nombre: 'José', tipoAtencion: 'llevar', noEntendido: [] });
+    expect(decir('cámbialo a para llevar', [cuarto])).toMatchObject({ lineas: [], noEntendido: [], tipoAtencion: 'llevar' });
+  });
+
+  test('si falta decir cuál, conserva la nota para lo que elija el cajero', () => {
+    const r = decir('una inca kola helada');
+    expect(r.noEntendido).toHaveLength(1);
+    expect(aplicarVoz(r, { 0: 'prd_inca/var_inca_litro' }, [], carta)[0]).toMatchObject({ nombre: 'Inca Kola 1 litro', nota: 'helada' });
+  });
+
+  test('entre varias formas de oírlo, prefiere la que está en la carta', () => {
+    expect(interpretarMejor(['un cuadro de poncho', 'un cuarto de pecho'], carta, []).texto).toBe('un cuarto de pecho');
+    expect(interpretarMejor(['un cuarto de pecho', 'un cuarto pecho'], carta, []).texto).toBe('un cuarto de pecho');
   });
 });

@@ -18,7 +18,9 @@ export function aplicarVoz(
     ...r.lineas,
     ...r.noEntendido.flatMap((n, i) => {
       const [productoId, varianteId] = (elegidas[i] ?? '').split('/');
-      return productoId && varianteId ? [{ productoId, varianteId, cantidad: n.cantidad, opciones: [] as string[], nota: undefined }] : [];
+      if (!productoId || !varianteId) return [];
+      const suyas = carta.productos.find((p) => p.id === productoId)?.grupos.flatMap((g) => g.opciones.map((o) => o.id)) ?? [];
+      return [{ productoId, varianteId, cantidad: n.cantidad, opciones: suyas.filter((o) => n.opciones?.includes(o)), nota: n.nota }];
     }),
   ];
   let nuevas = [...lineas];

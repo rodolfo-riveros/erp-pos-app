@@ -99,6 +99,10 @@ export function componerTicket(d: DocumentoImpresion, papel: AnchoPapel, copia: 
     centro: true,
     negrita: true,
   });
+  if (d.mensaje) {
+    raya();
+    poner(d.mensaje, { centro: true });
+  }
   if (copia) poner('COPIA', { centro: true, negrita: true });
   return t;
 }

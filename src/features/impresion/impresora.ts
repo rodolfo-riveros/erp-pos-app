@@ -1,5 +1,4 @@
-import ThermalPrinter from 'react-native-thermal-printer-driver';
-
+import { driver } from './driver';
 import { aEscPos } from './escpos';
 import type { AnchoPapel, LineaTicket } from './ticket';
 
@@ -35,27 +34,32 @@ export function direccionBluetooth({ address, deviceType }: { address: string; d
 }
 
 class ImpresoraTermica implements Impresora {
-  constructor(private readonly direccion: string) {}
+  private readonly driver: NonNullable<typeof driver>;
+
+  constructor(private readonly direccion: string) {
+    if (!driver) throw new Error('Expo Go no puede usar la ticketera. Abra la app instalada.');
+    this.driver = driver;
+  }
 
   async conectar(): Promise<void> {
-    await ThermalPrinter.connect(this.direccion, { timeout: ESPERA_MS });
+    await this.driver.connect(this.direccion, { timeout: ESPERA_MS });
   }
 
   async imprimir(ticket: LineaTicket[]): Promise<void> {
     try {
       await this.conectar();
-      const r = await ThermalPrinter.printRaw(this.direccion, aEscPos(ticket), { timeout: ESPERA_MS });
+      const r = await this.driver.printRaw(this.direccion, aEscPos(ticket), { timeout: ESPERA_MS });
       if (!r.success) throw new Error('La ticketera no confirmó la impresión.');
     } finally {
       // Se libera siempre: otra caja puede usar la misma ticketera.
-      await ThermalPrinter.disconnect(this.direccion).catch(() => {});
+      await this.driver.disconnect(this.direccion).catch(() => {});
     }
   }
 
   async estado(): Promise<'lista' | 'sin_conexion' | 'error'> {
     try {
       await this.conectar();
-      await ThermalPrinter.disconnect(this.direccion);
+      await this.driver.disconnect(this.direccion);
       return 'lista';
     } catch {
       return 'sin_conexion';

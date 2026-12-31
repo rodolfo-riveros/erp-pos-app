@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import ThermalPrinter from 'react-native-thermal-printer-driver';
 
 import { VistaTicket } from '@/features/impresion/VistaTicket';
+import { driver } from '@/features/impresion/driver';
 import { crearImpresora, direccionBluetooth, direccionRed, type AjustesImpresora } from '@/features/impresion/impresora';
 import { ticketDePrueba, type AnchoPapel } from '@/features/impresion/ticket';
 import { useImpresion } from '@/features/impresion/useImpresion';
-import { Aviso } from '@/ui/Aviso';
 import { Boton } from '@/ui/Boton';
 import { Campo } from '@/ui/Campo';
 import { Pantalla } from '@/ui/Pantalla';
 import { Seleccion } from '@/ui/Seleccion';
 import { Texto } from '@/ui/Texto';
+import { tostada } from '@/ui/tostadas';
 
 /** Desde Android 12 buscar y conectar piden permiso; antes, buscar pedía ubicación. */
 async function permisoBluetooth(): Promise<boolean> {
@@ -28,7 +28,7 @@ type Equipo = { nombre: string; direccion: string };
 export default function ImpresoraPantalla() {
   const guardados = useImpresion((s) => s.ajustes);
   const configurar = useImpresion((s) => s.configurar);
-  const [conexion, setConexion] = useState<AjustesImpresora['conexion']>(guardados?.conexion ?? 'red');
+  const [conexion, setConexion] = useState<AjustesImpresora['conexion']>(guardados?.conexion ?? (driver ? 'red' : 'pantalla'));
   const [ip, setIp] = useState(guardados?.conexion === 'red' ? guardados.direccion : '');
   const [equipo, setEquipo] = useState<Equipo | null>(
     guardados?.conexion === 'bluetooth' ? { nombre: guardados.nombre, direccion: guardados.direccion } : null,
@@ -36,7 +36,6 @@ export default function ImpresoraPantalla() {
   const [papel, setPapel] = useState<AnchoPapel>(guardados?.papel ?? 80);
   const [equipos, setEquipos] = useState<Equipo[] | null>(null);
   const [ocupado, setOcupado] = useState<'buscar' | 'probar' | null>(null);
-  const [mensaje, setMensaje] = useState<string | null>(null);
   const [vista, setVista] = useState(false);
 
   const ajustes: AjustesImpresora | null =
@@ -51,18 +50,18 @@ export default function ImpresoraPantalla() {
           : null;
 
   const buscar = async () => {
+    if (!driver) return;
     setOcupado('buscar');
-    setMensaje(null);
     try {
       if (!(await permisoBluetooth())) {
-        setMensaje('Falta el permiso de dispositivos cercanos. Actívelo en los ajustes del equipo.');
+        tostada({ id: 'imprimir', tipo: 'error', titulo: 'Falta el permiso de dispositivos cercanos', detalle: 'Actívelo en los ajustes del equipo.' });
         return;
       }
-      const { paired, found } = await ThermalPrinter.scan();
+      const { paired, found } = await driver.scan();
       const unicos = new Map([...paired, ...found].map((d) => [d.address, { nombre: d.name || d.address, direccion: direccionBluetooth(d) }]));
       setEquipos([...unicos.values()]);
     } catch {
-      setMensaje('No se pudo buscar. Encienda el Bluetooth y acepte el permiso.');
+      tostada({ id: 'imprimir', tipo: 'error', titulo: 'No se pudo buscar', detalle: 'Encienda el Bluetooth y acepte el permiso.' });
     } finally {
       setOcupado(null);
     }
@@ -71,13 +70,16 @@ export default function ImpresoraPantalla() {
   const probar = async () => {
     if (!ajustes) return;
     setOcupado('probar');
-    setMensaje(null);
     try {
       await crearImpresora(ajustes).imprimir(ticketDePrueba(papel));
       setVista(ajustes.conexion === 'pantalla');
-      setMensaje(ajustes.conexion === 'pantalla' ? 'Así saldrá el ticket.' : 'Prueba enviada. Revise tildes, la ñ y el borde derecho.');
+      tostada(
+        ajustes.conexion === 'pantalla'
+          ? { id: 'imprimir', tipo: 'exito', icono: 'impresora', titulo: 'Así saldrá el ticket' }
+          : { id: 'imprimir', tipo: 'exito', icono: 'impresora', titulo: 'Prueba enviada', detalle: 'Revise tildes, la ñ y el borde derecho.' },
+      );
     } catch {
-      setMensaje('La ticketera no respondió. Revise que esté encendida y en la misma red.');
+      tostada({ id: 'imprimir', tipo: 'error', icono: 'impresora', titulo: 'La ticketera no respondió', detalle: 'Revise que esté encendida y en la misma red.' });
     } finally {
       setOcupado(null);
     }
@@ -85,7 +87,6 @@ export default function ImpresoraPantalla() {
 
   const cambiar = (accion: () => void) => {
     accion();
-    setMensaje(null);
     setVista(false);
   };
 
@@ -94,9 +95,13 @@ export default function ImpresoraPantalla() {
       <ScrollView contentContainerStyle={estilos.cuerpo} keyboardShouldPersistTaps="handled">
         <Seleccion
           opciones={[
-            { valor: 'red', texto: 'Red local', detalle: 'Ticketera con cable o Wi-Fi' },
-            { valor: 'bluetooth', texto: 'Bluetooth', detalle: 'Ticketera portátil' },
-            { valor: 'pantalla', texto: 'En pantalla', detalle: 'Para probar sin ticketera' },
+            ...(driver
+              ? [
+                  { valor: 'red' as const, texto: 'Red local', detalle: 'Ticketera con cable o Wi-Fi' },
+                  { valor: 'bluetooth' as const, texto: 'Bluetooth', detalle: 'Ticketera portátil' },
+                ]
+              : []),
+            { valor: 'pantalla' as const, texto: 'En pantalla', detalle: 'Para probar sin ticketera' },
           ]}
           valor={conexion}
           onElegir={(v) => cambiar(() => setConexion(v))}
@@ -135,7 +140,6 @@ export default function ImpresoraPantalla() {
             onElegir={(v) => cambiar(() => setPapel(v === '58' ? 58 : 80))}
           />
         </View>
-        {mensaje ? <Aviso icono="impresora" titulo={mensaje} /> : null}
         {vista ? <VistaTicket ticket={ticketDePrueba(papel)} papel={papel} /> : null}
         <Boton variante="secundario" texto="Imprimir prueba" onPress={() => void probar()} deshabilitado={!ajustes} cargando={ocupado === 'probar'} />
         <Boton

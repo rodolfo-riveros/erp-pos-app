@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ANCHO_LECTURA, tema } from '@/tema/tema';
+import { ANCHO_LECTURA, crearEstilos, tema } from '@/tema/tema';
 
 import { BotonIcono } from './BotonIcono';
 import { Texto } from './Texto';
@@ -52,7 +52,7 @@ export function Cargando({ texto }: { texto: string }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   fondo: { flex: 1, backgroundColor: tema.color.fondo },
   cuerpo: { flex: 1, width: '100%' },
   angosta: { maxWidth: ANCHO_LECTURA, alignSelf: 'center' },
@@ -61,4 +61,4 @@ const estilos = StyleSheet.create({
   titulo: { flex: 1 },
   contexto: { flexShrink: 1, maxWidth: '65%' },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-});
+}));

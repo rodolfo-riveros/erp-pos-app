@@ -30,7 +30,8 @@ export default function Comprobante() {
   const total = totalProvisional(lineas);
   const datos = useCobro((s) => s.comprobante);
   const elegir = useCobro((s) => s.elegir);
-  const activos = useConfiguracion().data?.comprobantes ?? ['boleta', 'factura'];
+  const configurados = useConfiguracion().data?.comprobantes;
+  const activos = configurados ?? ['boleta', 'factura'];
   const [mostrarError, setMostrarError] = useState(false);
 
   const consulta = useMutation({
@@ -45,6 +46,12 @@ export default function Comprobante() {
   const esFactura = datos.tipo === 'factura';
   const largo = esFactura ? 11 : 8;
   const completo = esFactura ? rucValido(datos.numero) : datos.tipo === 'boleta' && dniValido(datos.numero);
+
+  // El negocio puede no tener boletas activas todavía: se parte del primero que sí emite.
+  const primero = configurados && !configurados.includes(datos.tipo) ? configurados[0] : undefined;
+  useEffect(() => {
+    if (primero) elegir({ tipo: primero, numero: '', nombre: '', direccion: '' });
+  }, [primero, elegir]);
 
   useEffect(() => {
     reset();

@@ -15,6 +15,8 @@ import {
   type DocumentoImpresion,
   type ItemPedido,
   type Medio,
+  type Negocio,
+  type Opciones,
   type PagoNuevo,
   type Persona,
   type TipoComprobante,
@@ -66,6 +68,11 @@ function estadoInicial() {
     perderRespuestas: 0,
     respuestaSunat: 'aceptado' as 'aceptado' | 'observado' | 'rechazado',
     frasesNoEntendidas: [] as string[],
+    locales: [] as { id: string; nombre: string }[],
+    comprobantes: CONFIGURACION_DEMO.comprobantes,
+    /** Lo que otro negocio pondría en App móvil. */
+    negocio: {} as Partial<Negocio>,
+    opciones: {} as Partial<Opciones>,
     demoraMs: 200,
     ahora: () => new Date(),
   };
@@ -106,7 +113,10 @@ function calcular(items: ItemPedido[]): Cotizacion | Respuesta {
         if (!opcion) return fallo(422, 'opcion_invalida', `Una opción de ${variante.nombre} ya no existe.`);
         unitario += opcion.recargo_centimos;
       }
-      const falta = grupos.find((g) => g.obligatorio && !g.opciones.some((o) => item.opciones.includes(o.id)));
+      const falta = grupos.find((g) => {
+        const elegidas = g.opciones.filter((o) => item.opciones.includes(o.id)).length;
+        return elegidas < g.minimo || elegidas > g.maximo;
+      });
       if (falta) return fallo(422, 'falta_opcion', `Falta elegir en ${variante.nombre}: ${falta.pregunta}`);
     }
     lineas.push({
@@ -239,6 +249,7 @@ function completar(g: VentaGuardada): void {
     resumen_firma: esNota ? null : 'SIMULADO',
     leyenda: esNota ? '' : `Representación impresa de la ${TITULOS[tipo].toLowerCase()}. Simulada, sin valor tributario.`,
     pdf_url: null,
+    mensaje: null,
   };
 }
 
@@ -262,10 +273,10 @@ function verVenta(g: VentaGuardada): Respuesta {
 }
 
 /** Valida un PIN con el mismo bloqueo para ingreso y anulaciones. */
-function revisarPin(pin: string): Persona | Respuesta {
-  const bloqueado = fallo(423, 'pin_bloqueado', 'PIN bloqueado por 5 intentos fallidos.');
+function revisarPin(personaId: string, pin: string): Persona | Respuesta {
+  const bloqueado = fallo(423, 'pin_bloqueado', 'PIN bloqueado por 5 intentos fallidos. Espere 5 minutos.');
   if (simulado.intentosFallidos >= INTENTOS_MAXIMOS) return bloqueado;
-  const hallada = PERSONAS_DEMO.find((x) => x.pin === pin);
+  const hallada = PERSONAS_DEMO.find((x) => x.persona.id === personaId && x.pin === pin);
   if (hallada) {
     simulado.intentosFallidos = 0;
     return hallada.persona;
@@ -276,13 +287,13 @@ function revisarPin(pin: string): Persona | Respuesta {
   return restantes > 0 ? fallo(422, 'pin_incorrecto', 'PIN incorrecto.', { intentos_restantes: restantes }) : bloqueado;
 }
 
-const cuerpoVincular = z.object({ usuario: z.string(), clave: z.string(), nombre_equipo: z.string() });
-const cuerpoPin = z.object({ pin: z.string().regex(/^\d{4,6}$/) });
-const cuerpoAnular = z.object({ pin: z.string(), motivo: z.string().min(3) });
+const cuerpoVincular = z.object({ usuario: z.string(), clave: z.string(), nombre_equipo: z.string(), local_id: z.string().optional() });
+const cuerpoPin = z.object({ persona_id: z.string(), pin: z.string().regex(/^\d{4}$/) });
+const cuerpoAnular = z.object({ autoriza_id: z.string(), pin: z.string(), motivo: z.string().min(3) });
 const cuerpoAbrir = z.object({ monto_inicial_centimos: z.number().int().nonnegative() });
 const cuerpoCerrar = z.object({ contado_centimos: z.number().int().nonnegative() });
 const cuerpoFrases = z.object({ frases: z.array(z.string()) });
-const cuerpoCotizar = z.object({ items: z.array(esquemaItemPedido).min(1) });
+const cuerpoCotizar = z.object({ tipo_atencion: z.enum(['aqui', 'llevar']), items: z.array(esquemaItemPedido).min(1) });
 
 function atender(p: Peticion): Respuesta {
   const ruta = p.url.replace(/^https:\/\/[^/]+\/api\/v1/, '');
@@ -296,16 +307,19 @@ function atender(p: Peticion): Respuesta {
     if (!d.success) return invalido;
     if (d.data.usuario !== ACCESO_DEMO.usuario || d.data.clave !== ACCESO_DEMO.clave)
       return fallo(401, 'credenciales', 'Usuario o contraseña incorrectos.');
+    if (simulado.locales.length > 1 && !d.data.local_id)
+      return fallo(409, 'elegir_local', 'Elija el local de este equipo.', { locales: simulado.locales });
     simulado.intentosFallidos = 0;
     const { id, nombre } = CONFIGURACION_DEMO.negocio;
     return ok({ token_equipo: TOKEN_EQUIPO, negocio: { id, nombre } });
   }
 
-  if (clave === 'POST /sesion/pin') {
+  if (clave === 'GET /equipo/personal' || clave === 'POST /sesion/pin') {
     if (token !== TOKEN_EQUIPO) return fallo(401, 'equipo_no_vinculado', 'Este equipo no está vinculado.');
+    if (p.metodo === 'GET') return ok({ personas: PERSONAS_DEMO.map((x) => x.persona), negocio: { ...CONFIGURACION_DEMO.negocio, ...simulado.negocio } });
     const d = cuerpoPin.safeParse(cuerpo);
     if (!d.success) return invalido;
-    const persona = revisarPin(d.data.pin);
+    const persona = revisarPin(d.data.persona_id, d.data.pin);
     return 'estado' in persona ? persona : ok({ token: PREFIJO_PERSONA + persona.id, persona });
   }
 
@@ -335,8 +349,9 @@ function atender(p: Peticion): Respuesta {
       case 'POST /anular': {
         const d = cuerpoAnular.safeParse(cuerpo);
         if (!d.success) return fallo(422, 'falta_motivo', 'Escriba el motivo de la anulación.');
+        if (g.venta.estado === 'anulada') return ok(g.venta);
         if (g.venta.estado !== 'pagada') return fallo(409, 'no_anulable', 'Esta venta no se puede anular.');
-        const autoriza = revisarPin(d.data.pin);
+        const autoriza = revisarPin(d.data.autoriza_id, d.data.pin);
         if ('estado' in autoriza) return autoriza;
         if (autoriza.rol !== 'administrador') return fallo(403, 'sin_permiso', 'El PIN debe ser de un administrador.');
         g.venta.estado = 'anulada';
@@ -348,12 +363,21 @@ function atender(p: Peticion): Respuesta {
   const consulta = /^\/clientes\/consulta\?tipo=(?:dni|ruc)&numero=(\d+)$/.exec(ruta);
   if (consulta && p.metodo === 'GET') {
     const cliente = CLIENTES_DEMO.find((c) => c.numero === consulta[1]);
-    return cliente ? ok(cliente) : fallo(404, 'no_encontrado', 'No se encontró. Escriba los datos a mano.');
+    return cliente ? ok(cliente) : fallo(404, 'no_encontrado', 'No se encontró ese documento.');
   }
 
   switch (clave) {
     case 'GET /configuracion':
-      return ok(CONFIGURACION_DEMO);
+      return ok({
+        ...CONFIGURACION_DEMO,
+        comprobantes: simulado.comprobantes,
+        negocio: { ...CONFIGURACION_DEMO.negocio, ...simulado.negocio },
+        opciones: { ...CONFIGURACION_DEMO.opciones, ...simulado.opciones },
+      });
+    case 'GET /autorizadores':
+      return ok({
+        personas: PERSONAS_DEMO.filter((x) => x.persona.rol === 'administrador').map(({ persona: { id, nombre } }) => ({ id, nombre })),
+      });
     case 'GET /caja/actual':
       return ok(cajaActual());
     case 'POST /caja/abrir': {

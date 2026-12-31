@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useCaja } from '@/api/consultas';
@@ -11,7 +11,7 @@ import { useSesion } from '@/features/sesion/useSesion';
 import { masPedidos, resumenTurno } from '@/features/ventas/resumen';
 import { formatearSoles } from '@/lib/dinero';
 import { fechaHoraLima } from '@/lib/fechas';
-import { ANCHO_TABLETA, tema } from '@/tema/tema';
+import { ANCHO_TABLETA, crearEstilos, tema } from '@/tema/tema';
 import { Aviso } from '@/ui/Aviso';
 import { Boton } from '@/ui/Boton';
 import { Icono } from '@/ui/Icono';
@@ -186,7 +186,7 @@ export default function Ventas() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   fondo: { flex: 1, backgroundColor: tema.color.fondo },
   flexible: { flex: 1 },
   cuerpo: { padding: 20, paddingTop: 12, gap: 14 },
@@ -220,4 +220,4 @@ const estilos = StyleSheet.create({
   presionado: { backgroundColor: tema.color.controlSuave },
   numero: { minWidth: 34 },
   girado: { transform: [{ rotate: '180deg' }] },
-});
+}));

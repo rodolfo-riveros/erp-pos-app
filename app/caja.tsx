@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { useCaja } from '@/api/consultas';
 import { mensajeDeError } from '@/api/errores';
@@ -12,7 +12,7 @@ import { NOMBRE_COMPROBANTE } from '@/features/comprobante/comprobante';
 import { useSesion } from '@/features/sesion/useSesion';
 import { formatearSoles, leerMonto } from '@/lib/dinero';
 import { fechaHoraLima } from '@/lib/fechas';
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 import { Aviso } from '@/ui/Aviso';
 import { Boton } from '@/ui/Boton';
 import { Campo } from '@/ui/Campo';
@@ -144,10 +144,10 @@ export default function CajaPantalla() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   flexible: { flex: 1 },
   cuerpo: { padding: 16, gap: 16, flexGrow: 1 },
   tarjeta: { gap: 8, padding: 16, borderRadius: tema.radio.grande, borderWidth: 1, borderColor: tema.color.borde, backgroundColor: tema.color.superficie },
   fila: { flexDirection: 'row', gap: 12, minHeight: 30, alignItems: 'center' },
   monto: { fontSize: 28, minHeight: 72 },
-});
+}));

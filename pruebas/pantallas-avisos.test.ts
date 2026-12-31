@@ -40,7 +40,8 @@ test('sin internet: conserva el pedido y la carta, pero no deja cobrar', async (
   await tocar('Seguir sin nombre');
   expect(await screen.findByText('Sin conexión', {}, { timeout: 4000 })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
+  const reintentar = await screen.findByRole('button', { name: 'Reintentar' }, { timeout: 4000 });
   simulado.sinRed = false;
-  await tocar('Reintentar');
+  await fireEvent.press(reintentar);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Cobrar S/ 59.00' })).toBeEnabled());
 });

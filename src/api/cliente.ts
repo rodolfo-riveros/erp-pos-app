@@ -52,7 +52,7 @@ async function enviar(metodo: 'GET' | 'POST', ruta: string, opciones: Opciones):
     // Solo expira si el token rechazado sigue siendo el vigente (no uno de la persona anterior).
     if (r.estado === 401 && opciones.token === undefined && token === enlace.token()) enlace.alExpirar();
     const e = esquemaError.safeParse(r.cuerpo);
-    if (e.success) throw new ErrorApi(r.estado, e.data.codigo, e.data.mensaje, e.data.intentos_restantes);
+    if (e.success) throw new ErrorApi(r.estado, e.data.codigo, e.data.mensaje, e.data.intentos_restantes, e.data.locales);
     throw new ErrorApi(r.estado, 'desconocido', 'El servidor no pudo atender el pedido. Intente de nuevo.');
   }
   return r;
@@ -64,8 +64,8 @@ function validar<T>(ruta: string, esquema: ZodType<T>, cuerpo: unknown): T {
   return v.data;
 }
 
-export async function obtener<T>(ruta: string, esquema: ZodType<T>): Promise<T> {
-  return validar(ruta, esquema, (await enviar('GET', ruta, {})).cuerpo);
+export async function obtener<T>(ruta: string, esquema: ZodType<T>, opciones: Opciones = {}): Promise<T> {
+  return validar(ruta, esquema, (await enviar('GET', ruta, opciones)).cuerpo);
 }
 
 export async function publicar<T>(ruta: string, esquema: ZodType<T>, cuerpo: unknown, opciones: Opciones = {}): Promise<T> {

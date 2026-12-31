@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { formatearSoles } from '@/lib/dinero';
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { BotonIcono } from '@/ui/BotonIcono';
 import { FotoProducto } from '@/ui/FotoProducto';
@@ -85,7 +85,7 @@ export function ListaPedido() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   lista: {
     backgroundColor: tema.color.superficie,
     borderRadius: tema.radio.grande,
@@ -108,4 +108,4 @@ const estilos = StyleSheet.create({
   nota: { marginRight: 'auto', paddingHorizontal: 8 },
   cantidad: { minWidth: 48, textAlign: 'center' },
   vacio: { padding: 24, gap: 4, alignItems: 'center' },
-});
+}));

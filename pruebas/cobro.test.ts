@@ -5,7 +5,7 @@ import { ACCESO_DEMO, crearCartaDemo } from '@/api/simulado/datos';
 import { montoEnLetras } from '@/api/simulado/letras';
 import { reiniciarSimulado, simulado } from '@/api/simulado/servidor';
 import { crearIntento, ejecutarIntento, esDudoso, type Intento } from '@/features/cobro/cobrar';
-import { faltaPagar, pagoConOperacion, pagoEfectivo, vueltoDe } from '@/features/cobro/pagos';
+import { faltaPagar, pagoConOperacion, pagoEfectivo, sugerirEfectivo, vueltoDe } from '@/features/cobro/pagos';
 import { COMPROBANTE_INICIAL, errorComprobante } from '@/features/comprobante/comprobante';
 import { useSesion } from '@/features/sesion/useSesion';
 import { leerMonto } from '@/lib/dinero';
@@ -47,7 +47,7 @@ beforeEach(async () => {
   simulado.demoraMs = 0;
   await useSesion.getState().desvincular();
   await useSesion.getState().vincular('https://demo.erp-pos.pe/api/v1', ACCESO_DEMO.usuario, ACCESO_DEMO.clave);
-  await useSesion.getState().ingresar('1234');
+  await useSesion.getState().ingresar('per_rosa', '1234');
   await abrirCaja(10_000);
 });
 
@@ -110,10 +110,12 @@ test('SUNAT responde después y un rechazo no borra la venta', async () => {
 
 test('anular exige PIN de administrador y resta de la caja', async () => {
   const v = await insistir(crearIntento(venta(), [efectivo(5000)], uuid));
-  await expect(anularVenta(v.id, '1234', 'Error de pedido')).rejects.toMatchObject({ codigo: 'sin_permiso' });
-  await expect(anularVenta(v.id, '0000', 'Error de pedido')).rejects.toMatchObject({ codigo: 'pin_incorrecto' });
+  await expect(anularVenta(v.id, 'per_rosa', '1234', 'Error de pedido')).rejects.toMatchObject({ codigo: 'sin_permiso' });
+  await expect(anularVenta(v.id, 'per_carmen', '0000', 'Error de pedido')).rejects.toMatchObject({ codigo: 'pin_incorrecto' });
   expect(useSesion.getState().sesion).not.toBeNull();
-  expect(await anularVenta(v.id, '987654', 'Error de pedido')).toMatchObject({ estado: 'anulada' });
+  expect(await anularVenta(v.id, 'per_carmen', '9876', 'Error de pedido')).toMatchObject({ estado: 'anulada' });
+  // Si la respuesta se pierde, repetir no falla ni la anula dos veces.
+  expect(await anularVenta(v.id, 'per_carmen', '9876', 'Error de pedido')).toMatchObject({ estado: 'anulada' });
   expect((await leerCaja()).turno?.efectivo_esperado_centimos).toBe(10_000);
 });
 
@@ -124,7 +126,7 @@ test('caja: cuadra el efectivo, y cerrada no deja vender', async () => {
 });
 
 test('el tomador de pedido no puede cobrar', async () => {
-  await useSesion.getState().ingresar('2468');
+  await useSesion.getState().ingresar('per_luis', '2468');
   await expect(crearVenta(venta(), 'k')).rejects.toMatchObject({ codigo: 'sin_permiso' });
 });
 
@@ -150,6 +152,17 @@ describe('comprobante', () => {
 });
 
 describe('pagos', () => {
+  test.each([
+    [800, [1000, 2000, 5000, 10000, 20000]],
+    [1000, [2000, 5000, 10000, 20000]],
+    [4200, [5000, 10000, 20000]],
+    [20000, [25000, 30000, 40000]],
+    [23050, [25000, 30000, 40000]],
+    [0, []],
+  ])('para %i solo sugiere billetes que alcanzan', (falta, esperado) => {
+    expect(sugerirEfectivo(falta)).toEqual(esperado);
+  });
+
   test('vuelto y pago parcial en efectivo', () => {
     const pago = pagoEfectivo(10_000, 5900)!;
     expect(pago.monto_centimos).toBe(5900);

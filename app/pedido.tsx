@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { ListaPedido } from '@/features/carrito/ListaPedido';
 import { totalProvisional } from '@/features/carrito/carrito';
 import { usePedido } from '@/features/carrito/usePedido';
 import { formatearSoles } from '@/lib/dinero';
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { Pantalla } from '@/ui/Pantalla';
 import { Texto } from '@/ui/Texto';
@@ -33,8 +33,8 @@ export default function PedidoPantalla() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   cuerpo: { padding: 16 },
   pie: { padding: 16, gap: 12, borderTopWidth: 1, borderTopColor: tema.color.borde, backgroundColor: tema.color.superficie },
   total: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-});
+}));

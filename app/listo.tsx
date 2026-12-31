@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, ScrollView, View } from 'react-native';
 
 import { leerVenta } from '@/api/servicios';
 import { EstadoSunat, LineaEstado } from '@/features/impresion/EstadoSunat';
 import { enviarWhatsapp } from '@/features/impresion/enviarWhatsapp';
 import { useImpresion } from '@/features/impresion/useImpresion';
 import { formatearSoles } from '@/lib/dinero';
-import { tema } from '@/tema/tema';
-import { Aviso } from '@/ui/Aviso';
+import { crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { Pantalla } from '@/ui/Pantalla';
 import { Texto } from '@/ui/Texto';
+import { useTostadaSi } from '@/ui/tostadas';
 
 const SEGUNDOS = 15;
 const volver = () => router.dismissTo('/');
@@ -74,6 +74,15 @@ export default function Listo() {
     return () => s.remove();
   }, []);
 
+  useTostadaSi(
+    'imprimir',
+    error
+      ? { tipo: 'error', icono: 'impresora', titulo: 'No se pudo imprimir', detalle: `${error} La venta quedó registrada.` }
+      : !ajustes
+        ? { tipo: 'aviso', icono: 'impresora', titulo: 'No hay impresora configurada', detalle: 'La venta quedó registrada. Puede imprimir después.' }
+        : null,
+  );
+
   if (!reciente) return <Redirect href="/" />;
   const { documento } = reciente;
 
@@ -112,40 +121,22 @@ export default function Listo() {
           <Texto tipo="fuerte">
             {documento.comprobante.titulo} {documento.comprobante.serie_numero}
           </Texto>
-          {ajustes && !error ? (
+          {ajustes ? (
             <LineaEstado
               icono="impresora"
-              texto={estado === 'imprimiendo' ? 'Imprimiendo' : ajustes.conexion === 'pantalla' ? 'Impresión de prueba, solo en pantalla' : reciente.impreso ? 'Impreso' : 'Por imprimir'}
+              texto={estado === 'imprimiendo' ? 'Imprimiendo' : error ? 'Sin imprimir' : ajustes.conexion === 'pantalla' ? 'Impresión de prueba, solo en pantalla' : reciente.impreso ? 'Impreso' : 'Por imprimir'}
             />
           ) : null}
           <EstadoSunat estado={reciente.venta.comprobante.estado} />
         </View>
-
-        {!ajustes ? (
-          <Aviso
-            icono="impresora"
-            titulo="No hay impresora configurada"
-            lineas={['La venta quedó registrada. Puede imprimir después.']}
-            accion={{ texto: 'Configurar impresora', onPress: () => router.push('/impresora') }}
-          />
-        ) : null}
-        {error ? (
-          <Aviso
-            icono="impresora"
-            titulo="No se pudo imprimir"
-            lineas={[error, 'La venta quedó registrada.']}
-            accion={{ texto: 'Volver a intentar', onPress: () => void mandar() }}
-          />
-        ) : null}
 
         <Boton grande icono="mas" texto="Nuevo pedido" onPress={() => { volver(); router.push('/carta'); }} />
         <View style={estilos.fila}>
           <Boton
             variante="secundario"
             icono="impresora"
-            texto={reciente.impreso ? 'Reimprimir' : 'Imprimir'}
-            onPress={() => void mandar()}
-            deshabilitado={!ajustes}
+            texto={!ajustes ? 'Impresora' : error ? 'Volver a intentar' : reciente.impreso ? 'Reimprimir' : 'Imprimir'}
+            onPress={() => (ajustes ? void mandar() : router.push('/impresora'))}
             cargando={estado === 'imprimiendo'}
             style={estilos.mitad}
           />
@@ -166,7 +157,7 @@ export default function Listo() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   cuerpo: { padding: 16, gap: 14 },
   centro: { textAlign: 'center' },
   numero: { alignItems: 'center', padding: 20, borderRadius: tema.radio.grande, backgroundColor: tema.color.marca },
@@ -175,4 +166,4 @@ const estilos = StyleSheet.create({
   estados: { gap: 8, padding: 16, borderRadius: tema.radio.medio, backgroundColor: tema.color.superficie, borderWidth: 1, borderColor: tema.color.borde },
   fila: { flexDirection: 'row', gap: 10 },
   mitad: { flex: 1, paddingHorizontal: 10 },
-});
+}));

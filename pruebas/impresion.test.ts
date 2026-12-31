@@ -25,6 +25,7 @@ const doc: DocumentoImpresion = {
   resumen_firma: 'abc',
   leyenda: 'Representación impresa de la boleta de venta electrónica.',
   pdf_url: null,
+  mensaje: 'Gracias por su compra',
 };
 const textos = (t: LineaTicket[]) => t.flatMap((l) => (l.tipo === 'texto' ? [l.texto] : []));
 

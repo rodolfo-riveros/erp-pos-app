@@ -22,11 +22,24 @@ beforeEach(async () => {
   await useSesion.getState().desvincular();
   await useSesion.getState().vincular(BASE, ACCESO_DEMO.usuario, ACCESO_DEMO.clave);
 });
-const ingresar = () => useSesion.getState().ingresar(PERSONAS_DEMO[0]!.pin);
+const ingresar = () => useSesion.getState().ingresar('per_rosa', PERSONAS_DEMO[0]!.pin);
 
 test('dirección del negocio: solo HTTPS y host válido', () => {
   expect(baseDesdeDireccion(' https://MiPolleria.dominio.pe/login ')).toBe('https://mipolleria.dominio.pe/api/v1');
   for (const mala of ['', 'hola', 'http://a.pe', 'a b.pe', 'a.pe:80@x']) expect(baseDesdeDireccion(mala)).toBeNull();
+});
+
+test('dirección del ERP en la red local: solo en desarrollo', () => {
+  expect(baseDesdeDireccion('http://10.0.2.2:8000/ingresar')).toBe('http://10.0.2.2:8000/api/v1');
+  expect(baseDesdeDireccion('192.168.1.20:8000')).toBe('http://192.168.1.20:8000/api/v1');
+  expect(baseDesdeDireccion('10.0.2.2/mi-erp/public')).toBe('http://10.0.2.2/mi-erp/public/api/v1');
+  expect(baseDesdeDireccion('http://10.0.2.2/mi-erp/public/ingresar')).toBe('http://10.0.2.2/mi-erp/public/api/v1');
+  expect(baseDesdeDireccion('http://8.8.8.8:8000')).toBeNull();
+  expect(baseDesdeDireccion('http://10.0.2.2:8000', false)).toBeNull();
+});
+
+test('el PIN de otra persona no sirve', async () => {
+  await expect(useSesion.getState().ingresar('per_luis', '1234')).rejects.toMatchObject({ codigo: 'pin_incorrecto' });
 });
 
 test('clave incorrecta no vincula', async () => {
@@ -37,8 +50,8 @@ test('clave incorrecta no vincula', async () => {
 
 test('el PIN se bloquea al quinto fallo y ya no acepta ni el correcto', async () => {
   for (let i = 4; i >= 1; i--)
-    await expect(useSesion.getState().ingresar('0000')).rejects.toMatchObject({ intentosRestantes: i });
-  await expect(useSesion.getState().ingresar('0000')).rejects.toMatchObject({ codigo: 'pin_bloqueado' });
+    await expect(useSesion.getState().ingresar('per_rosa', '0000')).rejects.toMatchObject({ intentosRestantes: i });
+  await expect(useSesion.getState().ingresar('per_rosa', '0000')).rejects.toMatchObject({ codigo: 'pin_bloqueado' });
   await expect(ingresar()).rejects.toMatchObject({ codigo: 'pin_bloqueado' });
 });
 

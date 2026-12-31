@@ -1,6 +1,6 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { tema } from '@/tema/tema';
+import { crearEstilos, tema } from '@/tema/tema';
 
 import { Boton } from './Boton';
 import { Icono, type NombreIcono } from './Icono';
@@ -35,8 +35,8 @@ export function Aviso({ titulo, lineas = [], icono = 'aviso', accion, style }: P
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   caja: { backgroundColor: tema.color.fondoAviso, borderRadius: tema.radio.medio, padding: 14, gap: 12 },
   fila: { flexDirection: 'row', gap: 12 },
   textos: { flex: 1, gap: 2 },
-});
+}));

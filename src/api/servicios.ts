@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { obtener, obtenerConEtag, publicar } from './cliente';
 import {
+  esquemaAutorizadores,
   esquemaCaja,
   esquemaCarta,
   esquemaCierre,
@@ -10,6 +11,7 @@ import {
   esquemaConfiguracion,
   esquemaCotizacion,
   esquemaImpresion,
+  esquemaPersonal,
   esquemaRecibido,
   esquemaSesion,
   esquemaVenta,
@@ -17,18 +19,27 @@ import {
   type Carta,
   type ItemPedido,
   type PagoNuevo,
+  type TipoAtencion,
   type VentaNueva,
 } from './esquemas';
 
-export const vincularEquipo = (base: string, usuario: string, clave: string) =>
-  publicar('/equipos/vincular', esquemaVinculacion, { usuario, clave, nombre_equipo: 'Android' }, { base, token: null });
+export const vincularEquipo = (base: string, usuario: string, clave: string, localId: string | null) =>
+  publicar(
+    '/equipos/vincular',
+    esquemaVinculacion,
+    { usuario, clave, nombre_equipo: 'Android', ...(localId ? { local_id: localId } : {}) },
+    { base, token: null },
+  );
 
-export const ingresarConPin = (pin: string, tokenEquipo: string) =>
-  publicar('/sesion/pin', esquemaSesion, { pin }, { token: tokenEquipo });
+export const leerPersonal = (tokenEquipo: string) => obtener('/equipo/personal', esquemaPersonal, { token: tokenEquipo });
+export const ingresarConPin = (personaId: string, pin: string, tokenEquipo: string) =>
+  publicar('/sesion/pin', esquemaSesion, { persona_id: personaId, pin }, { token: tokenEquipo });
 
 export const leerConfiguracion = () => obtener('/configuracion', esquemaConfiguracion);
 export const leerCaja = () => obtener('/caja/actual', esquemaCaja);
-export const cotizarVenta = (items: ItemPedido[]) => publicar('/ventas/cotizar', esquemaCotizacion, { items });
+/** El precio puede ser distinto para comer aquí y para llevar. */
+export const cotizarVenta = (items: ItemPedido[], atencion: TipoAtencion = 'aqui') =>
+  publicar('/ventas/cotizar', esquemaCotizacion, { tipo_atencion: atencion, items });
 
 export const consultarCliente = (tipo: 'dni' | 'ruc', numero: string) =>
   obtener(`/clientes/consulta?tipo=${tipo}&numero=${numero}`, esquemaCliente);
@@ -41,8 +52,9 @@ export const leerVenta = (id: string) => obtener(`/ventas/${id}`, esquemaVenta);
 export const leerImpresion = (id: string) => obtener(`/ventas/${id}/impresion`, esquemaImpresion);
 export const informarImpresion = (id: string, exito: boolean, copia: boolean) =>
   publicar(`/ventas/${id}/impresiones`, esquemaRecibido, { exito, copia });
-export const anularVenta = (id: string, pin: string, motivo: string) =>
-  publicar(`/ventas/${id}/anular`, esquemaVenta, { pin, motivo });
+export const leerAutorizadores = () => obtener('/autorizadores', esquemaAutorizadores);
+export const anularVenta = (id: string, autorizaId: string, pin: string, motivo: string) =>
+  publicar(`/ventas/${id}/anular`, esquemaVenta, { autoriza_id: autorizaId, pin, motivo });
 
 export const abrirCaja = (monto: number) => publicar('/caja/abrir', esquemaCaja, { monto_inicial_centimos: monto });
 export const cerrarCaja = (contado: number) => publicar('/caja/cerrar', esquemaCierre, { contado_centimos: contado });

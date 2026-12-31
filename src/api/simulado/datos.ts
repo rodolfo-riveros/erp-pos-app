@@ -8,20 +8,29 @@ export const ACCESO_DEMO = { direccion: 'demo.erp-pos.pe', usuario: 'demo', clav
 export const PERSONAS_DEMO: { pin: string; persona: Persona }[] = [
   { pin: '1234', persona: { id: 'per_rosa', nombre: 'Rosa', rol: 'cajero', puede_cobrar: true } },
   { pin: '2468', persona: { id: 'per_luis', nombre: 'Luis', rol: 'tomador', puede_cobrar: false } },
-  { pin: '987654', persona: { id: 'per_carmen', nombre: 'Carmen', rol: 'administrador', puede_cobrar: true } },
+  { pin: '9876', persona: { id: 'per_carmen', nombre: 'Carmen', rol: 'administrador', puede_cobrar: true } },
 ];
 
 export const CONFIGURACION_DEMO: Configuracion = {
-  negocio: { id: 'neg_demo', nombre: 'Su marca', lema: 'Recién salido de la brasa' },
+  negocio: {
+    id: 'neg_demo',
+    nombre: 'Su marca',
+    lema: 'Recién salido de la brasa',
+    logo_url: null,
+    portada_url: fotoDemo('portada'),
+    color_marca: '#A01822',
+    color_acento: '#D9A441',
+  },
+  opciones: { atenciones: ['aqui', 'llevar'], dictado: true, pedir_nombre: true, sugerir_bebidas: true },
   tasas: [
     { tasa_pb: 1050, desde: '2022-09-01', hasta: '2026-12-31' },
     { tasa_pb: 1500, desde: '2027-01-01', hasta: null },
   ],
   medios_pago: [
-    { medio: 'efectivo', qr: null },
-    { medio: 'tarjeta', qr: null },
-    { medio: 'yape', qr: 'SIMULADO-YAPE-NO-PAGAR' },
-    { medio: 'plin', qr: 'SIMULADO-PLIN-NO-PAGAR' },
+    { medio: 'efectivo', qr: null, qr_url: null },
+    { medio: 'tarjeta', qr: null, qr_url: null },
+    { medio: 'yape', qr: 'SIMULADO-YAPE-NO-PAGAR', qr_url: null },
+    { medio: 'plin', qr: 'SIMULADO-PLIN-NO-PAGAR', qr_url: null },
   ],
   comprobantes: ['boleta', 'factura', 'nota_venta'],
 };
@@ -65,7 +74,8 @@ function opcion(id: string, nombre: string, foto: FotoDemo, descripcion: string 
 const parte = (variantes: string[]): GrupoOpciones => ({
   id: 'grp_parte',
   pregunta: '¿Qué parte?',
-  obligatorio: true,
+  minimo: 1,
+  maximo: 1,
   variante_ids: variantes,
   opciones: [
     opcion('opc_pierna', 'Parte pierna', 'parte_pierna', 'Pierna y encuentro'),
@@ -77,7 +87,8 @@ const parte = (variantes: string[]): GrupoOpciones => ({
 const presa = (variantes: string[]): GrupoOpciones => ({
   id: 'grp_presa',
   pregunta: '¿Qué presa?',
-  obligatorio: true,
+  minimo: 1,
+  maximo: 1,
   variante_ids: variantes,
   opciones: [
     opcion('opc_presa_pierna', 'Pierna', 'pierna'),

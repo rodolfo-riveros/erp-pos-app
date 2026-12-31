@@ -1,17 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { FlatList, Pressable, ScrollView, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 
 import { useCarta } from '@/api/consultas';
 import { mensajeDeError } from '@/api/errores';
 import { ListaPedido } from '@/features/carrito/ListaPedido';
 import { contarUnidades, crearLinea, totalProvisional } from '@/features/carrito/carrito';
+import { useNegocio } from '@/features/negocio/useNegocio';
 import { usePedido } from '@/features/carrito/usePedido';
 import { TarjetaProducto } from '@/features/carta/TarjetaProducto';
-import { filtrarTarjetas, grupoPendiente, tarjetasDe, type Tarjeta } from '@/features/carta/carta';
-import { useSesion } from '@/features/sesion/useSesion';
+import { filtrarTarjetas, gruposDe, tarjetasDe, type Tarjeta } from '@/features/carta/carta';
 import { formatearSoles } from '@/lib/dinero';
-import { ANCHO_TABLETA, tema } from '@/tema/tema';
+import { ANCHO_TABLETA, crearEstilos, tema } from '@/tema/tema';
 import { Aviso } from '@/ui/Aviso';
 import { Boton } from '@/ui/Boton';
 import { BotonIcono } from '@/ui/BotonIcono';
@@ -28,7 +28,7 @@ export default function CartaPantalla() {
   const columnas = Math.max(2, Math.floor((tableta ? width - PANEL : width) / 230));
 
   const carta = useCarta();
-  const enLinea = useSesion((s) => s.enLinea);
+  const dictado = useNegocio((s) => s.opciones.dictado);
   const lineas = usePedido((s) => s.lineas);
   const agregar = usePedido((s) => s.agregar);
   const [texto, setTexto] = useState('');
@@ -52,7 +52,7 @@ export default function CartaPantalla() {
 
   const elegir = useCallback(
     (t: Tarjeta) => {
-      if (grupoPendiente(t.producto, t.variante.id, [])) {
+      if (gruposDe(t.producto, t.variante.id).length > 0) {
         router.push({ pathname: '/opciones', params: { producto: t.producto.id, variante: t.variante.id } });
       } else {
         agregar(crearLinea(t, []));
@@ -89,13 +89,15 @@ export default function CartaPantalla() {
               />
               {buscando ? <BotonIcono icono="cerrar" etiqueta="Borrar búsqueda" onPress={() => setTexto('')} /> : null}
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Dictar pedido"
-              onPress={() => router.push('/voz')}
-              style={({ pressed }) => [estilos.microfono, pressed && { backgroundColor: tema.color.marcaPresionada }]}>
-              <Icono nombre="microfono" tamano={32} color={tema.color.sobreMarca} />
-            </Pressable>
+            {dictado ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Dictar pedido"
+                onPress={() => router.push('/voz')}
+                style={({ pressed }) => [estilos.microfono, pressed && { backgroundColor: tema.color.marcaPresionada }]}>
+                <Icono nombre="microfono" tamano={32} color={tema.color.sobreMarca} />
+              </Pressable>
+            ) : null}
           </View>
 
           <View>
@@ -129,15 +131,6 @@ export default function CartaPantalla() {
               })}
             </ScrollView>
           </View>
-
-          {!enLinea ? (
-            <Aviso
-              icono="sinInternet"
-              titulo="Sin conexión"
-              lineas={['Puede seguir armando el pedido. Todavía no se puede cobrar.']}
-              style={estilos.aviso}
-            />
-          ) : null}
 
           {carta.data ? (
             <FlatList
@@ -234,7 +227,7 @@ export default function CartaPantalla() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   flexible: { flex: 1 },
   columnas: { flex: 1, flexDirection: 'row' },
   principal: { flex: 1 },
@@ -298,4 +291,4 @@ const estilos = StyleSheet.create({
   contenidoPanel: { paddingHorizontal: 16, paddingBottom: 16 },
   piePanel: { padding: 16, gap: 12, borderTopWidth: 1, borderTopColor: tema.color.borde, backgroundColor: tema.color.superficie },
   total: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-});
+}));

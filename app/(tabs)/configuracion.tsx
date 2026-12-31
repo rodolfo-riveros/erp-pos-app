@@ -1,16 +1,17 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Linking, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { esSimulado } from '@/api/cliente';
 import { useConfiguracion } from '@/api/consultas';
 import { useImpresion } from '@/features/impresion/useImpresion';
 import { useSesion } from '@/features/sesion/useSesion';
-import { ANCHO_TABLETA, tema } from '@/tema/tema';
+import { ANCHO_TABLETA, crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { Icono, type NombreIcono } from '@/ui/Icono';
 import { Texto } from '@/ui/Texto';
+import { tostada } from '@/ui/tostadas';
 
 const ROL = { cajero: 'Cajero', tomador: 'Tomador de pedido', administrador: 'Administrador' } as const;
 const CONEXION = { pantalla: 'En pantalla, solo para probar', red: 'Red local', bluetooth: 'Bluetooth' } as const;
@@ -59,18 +60,21 @@ export default function Configuracion() {
     setProbando(true);
     try {
       const { isSuccess } = await refetch();
-      Alert.alert(
-        isSuccess ? 'Conexión correcta' : 'Sin conexión con el servidor',
-        isSuccess ? 'El servidor respondió.' : 'Revise el Wi-Fi y vuelva a probar.',
-      );
+      tostada({
+        id: 'red',
+        tipo: isSuccess ? 'exito' : 'error',
+        icono: isSuccess ? 'internet' : 'sinInternet',
+        titulo: isSuccess ? 'Conexión correcta' : 'Sin conexión con el servidor',
+        detalle: isSuccess ? 'El servidor respondió.' : 'Revise el Wi-Fi y vuelva a probar.',
+      });
     } finally {
       setProbando(false);
     }
   };
   const abrirWifi = () =>
-    Linking.sendIntent('android.settings.WIFI_SETTINGS').catch(() =>
-      Alert.alert('No se pudo abrir el Wi-Fi', 'Ábralo desde los ajustes del equipo.'),
-    );
+    Linking.sendIntent('android.settings.WIFI_SETTINGS').catch(() => {
+      tostada({ tipo: 'error', titulo: 'No se pudo abrir el Wi-Fi', detalle: 'Ábralo desde los ajustes del equipo.' });
+    });
 
   return (
     <SafeAreaView style={estilos.fondo} edges={['top', 'left', 'right']}>
@@ -116,7 +120,7 @@ export default function Configuracion() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos(() => ({
   fondo: { flex: 1, backgroundColor: tema.color.fondo },
   flexible: { flex: 1 },
   cuerpo: { padding: 20, paddingTop: 12, gap: 14 },
@@ -134,4 +138,4 @@ const estilos = StyleSheet.create({
   encabezado: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dato: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   valor: { flexShrink: 1, textAlign: 'right' },
-});
+}));

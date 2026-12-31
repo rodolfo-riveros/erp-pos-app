@@ -36,8 +36,11 @@ const ventas = async () => (await leerCaja()).turno!.ventas_por_comprobante;
 test('efectivo: muestra el vuelto, un doble toque registra una sola venta y se imprime', async () => {
   await hastaComprobante();
   await tocar('Ir a cobrar');
-  await tocar('S/ 50');
-  await tocar('S/ 20');
+  // Solo se sugieren billetes que alcanzan; otro monto se escribe.
+  expect(screen.queryByRole('button', { name: 'S/ 50' })).toBeNull();
+  await tocar('S/ 100');
+  expect(await screen.findByText('S/ 41.00')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Recibido'), '70');
   expect(await screen.findByText('S/ 11.00')).toBeOnTheScreen();
   const boton = screen.getByRole('button', { name: 'Confirmar pago' });
   // Dos toques en el mismo instante, sin que la pantalla alcance a redibujarse entre ellos.
@@ -58,7 +61,7 @@ test('sin pago confirmado no hay venta ni comprobante', async () => {
   await hastaComprobante();
   await tocar('Ir a cobrar');
   await tocar('Confirmar pago');
-  expect(await screen.findByText('Toque los billetes que recibió.')).toBeOnTheScreen();
+  expect(await screen.findByText('Elija o escriba cuánto recibió.')).toBeOnTheScreen();
   expect(useImpresion.getState().recientes).toEqual([]);
   expect(await ventas()).toEqual([]);
 });
@@ -71,7 +74,7 @@ test('factura con RUC y pago mixto', async () => {
   await fireEvent.changeText(screen.getByLabelText('RUC del cliente'), '20600000005');
   await waitFor(() => expect(screen.getByLabelText('Razón social').props.value).not.toBe(''));
   await tocar('Ir a cobrar');
-  await tocar('S/ 20');
+  await fireEvent.changeText(await screen.findByLabelText('Recibido'), '20');
   await tocar('Agregar S/ 20.00');
   await elegirRadio('Yape');
   await fireEvent.changeText(await screen.findByLabelText('Número de operación'), '123456');
