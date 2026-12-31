@@ -20,6 +20,20 @@ jest.mock('react-native-thermal-printer-driver', () => ({
     scan: jest.fn(async () => ({ paired: [], found: [] })),
   },
 }));
+jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(async () => ({ uri: 'file:///cache/Print/x.pdf', numberOfPages: 1 })) }));
+jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(async () => {}) }));
+jest.mock('expo-file-system', () => {
+  class File {
+    uri: string;
+    constructor(...partes: (string | { uri: string })[]) {
+      this.uri = partes.map((p) => (typeof p === 'string' ? p : p.uri)).join('/');
+    }
+    async move(destino: File) {
+      this.uri = destino.uri;
+    }
+  }
+  return { File, Paths: { cache: { uri: 'file:///cache' } } };
+});
 jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('crypto').randomUUID() }));
 jest.mock('expo-speech-recognition', () => ({
   useSpeechRecognitionEvent: () => {},

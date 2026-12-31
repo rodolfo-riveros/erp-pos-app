@@ -7,7 +7,7 @@ import { ErrorRed, mensajeDeError } from '@/api/errores';
 import { anularVenta, leerAutorizadores } from '@/api/servicios';
 import { EstadoSunat } from '@/features/impresion/EstadoSunat';
 import { VistaTicket } from '@/features/impresion/VistaTicket';
-import { enviarWhatsapp } from '@/features/impresion/enviarWhatsapp';
+import { compartirComprobante } from '@/features/impresion/compartirComprobante';
 import { componerTicket } from '@/features/impresion/ticket';
 import { LARGO_PIN } from '@/features/sesion/pin';
 import { useImpresion } from '@/features/impresion/useImpresion';
@@ -94,7 +94,7 @@ export default function VentaPantalla() {
         ) : (
           <Boton grande icono="impresora" texto="Configurar impresora" onPress={() => router.push('/impresora')} />
         )}
-        <Boton variante="secundario" icono="chat" texto="Enviar por WhatsApp" onPress={() => void enviarWhatsapp(documento)} />
+        <Boton variante="secundario" icono="chat" texto="Enviar por WhatsApp" onPress={() => void compartirComprobante(documento, anulada)} />
 
         {anulada ? null : anulando ? (
           <View style={estilos.anular}>

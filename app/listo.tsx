@@ -5,7 +5,7 @@ import { BackHandler, ScrollView, View } from 'react-native';
 
 import { leerVenta } from '@/api/servicios';
 import { EstadoSunat, LineaEstado } from '@/features/impresion/EstadoSunat';
-import { enviarWhatsapp } from '@/features/impresion/enviarWhatsapp';
+import { compartirComprobante } from '@/features/impresion/compartirComprobante';
 import { useImpresion } from '@/features/impresion/useImpresion';
 import { formatearSoles } from '@/lib/dinero';
 import { crearEstilos, tema } from '@/tema/tema';
@@ -26,6 +26,7 @@ export default function Listo() {
   const actualizarVenta = useImpresion((s) => s.actualizarVenta);
   const [error, setError] = useState<string | null>(null);
   const [quedan, setQuedan] = useState(SEGUNDOS);
+  const [compartiendo, setCompartiendo] = useState(false);
   const automatico = useRef(false);
 
   const mandar = useCallback(async () => {
@@ -54,8 +55,8 @@ export default function Listo() {
     if (venta) actualizarVenta(venta);
   }, [venta, actualizarVenta]);
 
-  // Con un problema de impresión se queda en la pantalla hasta que alguien lo atienda.
-  const pausado = error !== null || !ajustes || estado === 'imprimiendo';
+  // Con un problema de impresión, o mientras se elige a quién enviar, se queda en la pantalla.
+  const pausado = error !== null || !ajustes || estado === 'imprimiendo' || compartiendo;
   useEffect(() => {
     if (pausado) return;
     if (quedan <= 0) {
@@ -84,7 +85,14 @@ export default function Listo() {
   );
 
   if (!reciente) return <Redirect href="/" />;
-  const { documento } = reciente;
+  const { documento, venta: actual } = reciente;
+
+  const compartir = async () => {
+    setCompartiendo(true);
+    setQuedan(SEGUNDOS);
+    await compartirComprobante(documento, actual.estado === 'anulada');
+    setCompartiendo(false);
+  };
 
   return (
     <Pantalla angosta>
@@ -144,7 +152,8 @@ export default function Listo() {
             variante="secundario"
             icono="chat"
             texto="WhatsApp"
-            onPress={() => void enviarWhatsapp(documento)}
+            onPress={() => void compartir()}
+            cargando={compartiendo}
             style={estilos.mitad}
           />
         </View>

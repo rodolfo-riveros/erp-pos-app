@@ -13,13 +13,14 @@ Hecho con servidor simulado: ingreso, carta, dictado, pedido, comprobante, cobro
 caja, impresión, reimpresión y anulación.
 Conectado con el ERP real (`../app-erp-restaurant`, rutas en `routes/api.php`, lógica en `app/Services/AppMovil`): carta, precios, fotos, ventas, caja, anulación, marca y opciones del negocio. El contrato es `src/api/esquemas.ts`; si cambia, cambia en los dos proyectos. La emisión a SUNAT es del ERP, nunca de la app.
 La emisión usa Greenter directo en el ERP (no instalar `laravel-greenter`: envuelve la misma librería). Boleta y factura siempre se ofrecen si los datos fiscales están completos; mientras `FACTURACION_PRODUCCION=false`, van al ambiente de prueba y el papel dice PRUEBA SIN VALOR.
-Pendiente en el ERP: PDF del comprobante para WhatsApp, consulta de RUC/DNI (hoy solo recuerda clientes ya facturados) y foto por opción (pierna, pecho, ala).
+El ERP autocompleta el cliente por DNI o RUC. Pendiente en el ERP: foto por opción (pierna, pecho, ala).
 Pendiente: confirmación automática de Yape/Plin (depende de la pasarela) y quiosco (fase 5).
 No construir comanda a cocina ni stock, ni dejar tablas o pantallas a medias para eso.
 
 ## Cobro e impresión
 
 - `src/features/cobro/cobrar.ts`: las claves de idempotencia se guardan en el equipo **antes** de llamar al servidor. Ante una respuesta dudosa se repite con las mismas claves; nunca se crean otras.
+- «WhatsApp» comparte el PDF como archivo, nunca un enlace: `compartirComprobante.ts` lo arma en el equipo con el mismo ticket que se imprime.
 - La venta pagada no depende de la ticketera: si falla la impresión, la venta queda y se reintenta.
 - `src/features/impresion/impresora.ts` es la única puerta a la ticketera. El driver exige direcciones `lan:IP:puerto`, `bt:MAC` o `ble:MAC`.
 - Ticketera: ESC/POS por red (puerto 9100) o Bluetooth, en 58 u 80 mm. No hay USB. Falta probarla en papel.
