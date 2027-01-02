@@ -4,7 +4,9 @@
 
 App Android para tomar pedidos, cobrar e imprimir el comprobante. La usan el mozo, el cajero y el dueño, cada uno con su PIN.
 
-Trabaja con el ERP en Laravel, [app-erp-restaurant](https://github.com/Jontonio/app-erp-restaurant): de ahí llegan la carta, los precios y la marca del negocio. La misma app sirve para cualquier negocio.
+Trabaja con el ERP en Laravel, [app-erp-restaurant](https://github.com/Jontonio/app-erp-restaurant/tree/mi-punto-venta-simple): de ahí llegan la carta, los precios y la marca del negocio. La misma app sirve para cualquier negocio.
+
+Este proyecto vive en la rama `mi-punto-venta-simple`, con el mismo nombre en los dos repositorios. `master` es la base para empezar otros.
 
 > Sin pago confirmado no se emite ni se imprime ningún comprobante.
 
@@ -37,6 +39,8 @@ La app no funciona sola: necesita el ERP publicado en un dominio con `https`.
 Requiere Node.js y Expo Go para SDK 58. El celular y la PC deben estar en el mismo Wi-Fi.
 
 ```sh
+git clone -b mi-punto-venta-simple https://github.com/rodolfo-riveros/erp-pos-app.git
+cd erp-pos-app
 npm install
 npx expo start --go
 ```
@@ -70,10 +74,10 @@ La instalación del ERP está en su propio README.
 npx eas-cli@latest build -p android --profile apk
 ```
 
-4. Con los cambios ya en `master`, publicarlo en GitHub:
+4. Con los cambios ya en la rama del proyecto, publicarlo en GitHub:
 
 ```sh
-gh release create v1.0.1 mi-punto-1.0.1.apk --title "Mi Punto 1.0.1" --notes "Qué cambió"
+gh release create v1.0.1 mi-punto-1.0.1.apk --target mi-punto-venta-simple --title "Mi Punto 1.0.1" --notes "Qué cambió"
 ```
 
 El APK no se guarda en el repositorio. EAS conserva la firma de la app: con otra firma, Android no deja actualizar la ya instalada.
