@@ -5,8 +5,9 @@ import { esquemaError } from './esquemas';
 import { transporteSimulado } from './simulado/servidor';
 import { transporteReal, type Respuesta, type Transporte } from './transporte';
 
-/** Se pasa de simulado a real cambiando solo esta variable de entorno. */
-export const esSimulado = process.env.EXPO_PUBLIC_API_MODO !== 'real';
+const modo = process.env.EXPO_PUBLIC_API_MODO ?? (__DEV__ ? 'simulado' : 'real');
+/** Se cambia solo con esa variable. Sin ella, un APK instalado nunca vende con datos de prueba. */
+export const esSimulado = modo !== 'real';
 const transporte: Transporte = esSimulado ? transporteSimulado : transporteReal;
 
 type Enlace = {

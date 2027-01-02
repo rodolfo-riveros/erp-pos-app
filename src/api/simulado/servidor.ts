@@ -19,6 +19,7 @@ import {
   type Opciones,
   type PagoNuevo,
   type Persona,
+  type TipoAtencion,
   type TipoComprobante,
   type Venta,
   type VentaNueva,
@@ -68,6 +69,8 @@ function estadoInicial() {
     perderRespuestas: 0,
     respuestaSunat: 'aceptado' as 'aceptado' | 'observado' | 'rechazado',
     frasesNoEntendidas: [] as string[],
+    /** Lo que cuesta de más cada producto para llevar. */
+    recargoLlevar: 0,
     locales: [] as { id: string; nombre: string }[],
     comprobantes: CONFIGURACION_DEMO.comprobantes,
     /** Lo que otro negocio pondría en App móvil. */
@@ -99,12 +102,12 @@ function etagDe(carta: Carta): string {
   return `"${h >>> 0}"`;
 }
 
-function calcular(items: ItemPedido[]): Cotizacion | Respuesta {
+function calcular(items: ItemPedido[], atencion: TipoAtencion): Cotizacion | Respuesta {
   const lineas: Cotizacion['items'] = [];
   for (const item of items) {
     const producto = simulado.carta.productos.find((p) => p.id === item.producto_id);
     const variante = producto?.variantes.find((v) => v.id === item.variante_id);
-    let unitario = variante?.precio_centimos ?? 0;
+    let unitario = (variante?.precio_centimos ?? 0) + (atencion === 'llevar' ? simulado.recargoLlevar : 0);
     if (producto && variante) {
       const grupos = producto.grupos.filter((g) => !g.variante_ids || g.variante_ids.includes(variante.id));
       const elegibles = grupos.flatMap((g) => g.opciones);
@@ -179,7 +182,7 @@ function crearVenta(d: VentaNueva): Respuesta {
   const c = d.comprobante;
   if (c.tipo === 'factura' && !(c.documento_tipo === 'ruc' && rucValido(c.documento_numero ?? '') && c.nombre))
     return fallo(422, 'ruc_invalido', 'La factura necesita un RUC válido y la razón social.');
-  const cotizacion = calcular(d.items);
+  const cotizacion = calcular(d.items, d.tipo_atencion);
   if ('estado' in cotizacion) return cotizacion;
   if (cotizacion.items.some((i) => !i.disponible))
     return fallo(409, 'no_disponible', 'Un producto del pedido ya no está disponible.');
@@ -202,7 +205,7 @@ function crearVenta(d: VentaNueva): Respuesta {
 /** Pagada, numerada y con comprobante: todo o nada, como la transacción del ERP. */
 function completar(g: VentaGuardada): void {
   const { pedido, venta, pagos } = g;
-  const cotizacion = calcular(pedido.items);
+  const cotizacion = calcular(pedido.items, pedido.tipo_atencion);
   if ('estado' in cotizacion) throw new Error('La venta dejó de ser válida');
   const ahora = simulado.ahora();
   const { tipo } = venta.comprobante;
@@ -257,7 +260,7 @@ function pagar(g: VentaGuardada, pago: PagoNuevo): Respuesta {
   if (g.venta.estado !== 'esperando_pago') return fallo(409, 'venta_cerrada', 'Esta venta ya no recibe pagos.');
   const falta = g.venta.total_centimos - g.venta.pagado_centimos;
   if (pago.monto_centimos > falta) return fallo(422, 'pago_excede', 'El pago es mayor que lo que falta.');
-  if (pago.medio === 'efectivo' ? (pago.recibido_centimos ?? 0) < pago.monto_centimos : !pago.numero_operacion)
+  if (pago.medio === 'efectivo' && (pago.recibido_centimos ?? 0) < pago.monto_centimos)
     return fallo(422, 'pago_incompleto', 'Faltan datos del pago.');
   g.pagos.push(pago);
   g.venta.pagado_centimos += pago.monto_centimos;
@@ -416,7 +419,7 @@ function atender(p: Peticion): Respuesta {
     case 'POST /ventas/cotizar': {
       const d = cuerpoCotizar.safeParse(cuerpo);
       if (!d.success) return invalido;
-      const r = calcular(d.data.items);
+      const r = calcular(d.data.items, d.data.tipo_atencion);
       return 'estado' in r ? r : ok(r);
     }
     default:

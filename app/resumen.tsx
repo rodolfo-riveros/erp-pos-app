@@ -1,13 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Alert, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 
 import { useCotizacion } from '@/api/consultas';
+import type { TipoAtencion, TipoComprobante } from '@/api/esquemas';
 import { ErrorApi, ErrorRed, mensajeDeError } from '@/api/errores';
 import { ListaPedido } from '@/features/carrito/ListaPedido';
 import { aItems, compararCotizacion, totalProvisional } from '@/features/carrito/carrito';
-import { usePedido } from '@/features/carrito/usePedido';
+import { atencionDe, usePedido } from '@/features/carrito/usePedido';
+import { useCobro } from '@/features/cobro/useCobro';
+import { ElegirComprobante } from '@/features/comprobante/ElegirComprobante';
+import { errorComprobante } from '@/features/comprobante/comprobante';
 import { useNegocio } from '@/features/negocio/useNegocio';
 import { useSesion } from '@/features/sesion/useSesion';
 import { formatearSoles, formatearTasa } from '@/lib/dinero';
@@ -26,8 +30,13 @@ export default function Resumen() {
   const opciones = useNegocio((s) => s.opciones);
   const pedido = usePedido();
   const { lineas } = pedido;
+  const atencion = atencionDe(pedido, opciones);
+  const comprobante = useCobro((s) => s.comprobante);
+  /** Comprobante con que se intentó cobrar y le faltaban datos; al elegir otro, el error ya no corresponde. */
+  const [incompleto, setIncompleto] = useState<TipoComprobante | null>(null);
+  const arriba = useRef<ScrollViewInstance>(null);
   const items = useMemo(() => aItems(lineas), [lineas]);
-  const cotizacion = useCotizacion(items, pedido.tipoAtencion ?? 'aqui');
+  const cotizacion = useCotizacion(items, atencion);
   const [totalAceptado, setTotalAceptado] = useState<number | null>(null);
 
   const provisional = totalProvisional(lineas);
@@ -39,6 +48,17 @@ export default function Resumen() {
     !!datos && !cambioLineas && datos.total_centimos !== provisional && datos.total_centimos !== totalAceptado;
   const confirmado = !!datos && !cotizacion.isError && !cambioLineas && !cambioTotal;
   const total = formatearSoles(confirmado ? datos.total_centimos : provisional);
+
+  // La carta muestra el precio para comer aquí. Si lo que cambió es la atención, el precio nuevo se toma
+  // solo; cualquier otro cambio de precio se sigue avisando.
+  const atencionConPrecio = useRef<TipoAtencion>('aqui');
+  const { aceptarDiferencias } = pedido;
+  useLayoutEffect(() => {
+    if (!datos || atencionConPrecio.current === atencion) return;
+    atencionConPrecio.current = atencion;
+    const { cambios } = compararCotizacion(lineas, datos);
+    if (cambios.length > 0) aceptarDiferencias({ agotados: [], cambios });
+  }, [datos, atencion, lineas, aceptarDiferencias]);
 
   const falla = cotizacion.error;
   useTostadaSi(
@@ -58,9 +78,12 @@ export default function Resumen() {
     }
   };
 
-  const corregir = (campo: 'atencion' | 'nombrar') => {
-    pedido[campo](null);
-    router.replace('/preguntas');
+  const cobrar = () => {
+    const falta = errorComprobante(comprobante) !== null;
+    setIncompleto(falta ? comprobante.tipo : null);
+    // El error sale junto al campo, que puede haber quedado fuera de la vista.
+    if (falta) arriba.current?.scrollTo({ y: 0 });
+    else router.push('/cobro');
   };
 
   // Quien solo toma pedidos deja el equipo en caja: el pedido se conserva al cambiar de persona.
@@ -139,7 +162,7 @@ export default function Resumen() {
       <Boton
         grande
         texto={puedeCobrar ? `Cobrar ${total}` : 'Pasar a caja'}
-        onPress={puedeCobrar ? () => router.push('/comprobante') : pasarACaja}
+        onPress={puedeCobrar ? cobrar : pasarACaja}
         deshabilitado={!confirmado && !cotizacion.isLoading}
         cargando={cotizacion.isLoading}
       />
@@ -149,13 +172,15 @@ export default function Resumen() {
   return (
     <Pantalla titulo="Su pedido" onAtras={() => router.back()}>
       <View style={[estilos.columnas, tableta && estilos.fila]}>
-        <ScrollView style={estilos.flexible} contentContainerStyle={estilos.cuerpo}>
+        <ScrollView ref={arriba} style={estilos.flexible} contentContainerStyle={estilos.cuerpo} keyboardShouldPersistTaps="handled">
+          {puedeCobrar ? <ElegirComprobante mostrarError={incompleto === comprobante.tipo} /> : null}
           <View style={estilos.datos}>
             {opciones.atenciones.length > 1 ? (
               <Boton
                 variante="secundario"
-                texto={pedido.tipoAtencion === 'llevar' ? 'Para llevar' : 'Para comer aquí'}
-                onPress={() => corregir('atencion')}
+                icono="cambiar"
+                texto={atencion === 'llevar' ? 'Para llevar' : 'Para comer aquí'}
+                onPress={() => pedido.atencion(atencion === 'llevar' ? 'aqui' : 'llevar')}
                 style={estilos.dato}
               />
             ) : null}
@@ -164,7 +189,10 @@ export default function Resumen() {
                 variante="secundario"
                 icono="persona"
                 texto={pedido.nombreCliente || 'Sin nombre'}
-                onPress={() => corregir('nombrar')}
+                onPress={() => {
+                  pedido.nombrar(null);
+                  router.replace('/preguntas');
+                }}
                 style={estilos.dato}
               />
             ) : null}

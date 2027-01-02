@@ -55,7 +55,6 @@ export default function Raiz() {
             <Stack.Screen name="preguntas" />
             <Stack.Screen name="resumen" />
             <Stack.Screen name="voz" options={{ animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="comprobante" />
             <Stack.Screen name="cobro" />
             <Stack.Screen name="cobrando" options={{ animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="listo" options={{ animation: 'fade', gestureEnabled: false }} />

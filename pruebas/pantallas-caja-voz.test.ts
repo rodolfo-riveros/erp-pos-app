@@ -42,8 +42,6 @@ test('el tomador de pedidos no cobra: pasa a caja y el pedido se conserva', asyn
   });
   await armarPedido();
   await tocar('Continuar');
-  await tocar('Para llevar');
-  await tocar('Seguir sin nombre');
   expect(await screen.findByRole('button', { name: 'Pasar a caja' })).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Cobrar/ })).toBeNull();
   await act(() => useSesion.getState().cambiarPersona());

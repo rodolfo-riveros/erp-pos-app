@@ -27,6 +27,10 @@ export function gruposDe(producto: Producto, varianteId: string): GrupoOpciones[
   return producto.grupos.filter((g) => !g.variante_ids || g.variante_ids.includes(varianteId));
 }
 
+/** Solo se pregunta lo obligatorio o lo que cambia el precio. La presa no: se vende sin elegirla. */
+export const gruposPorPreguntar = (producto: Producto, varianteId: string): GrupoOpciones[] =>
+  gruposDe(producto, varianteId).filter((g) => g.minimo > 0 || g.opciones.some((o) => o.recargo_centimos > 0));
+
 export const elegidasDe = (grupo: GrupoOpciones, opciones: readonly string[]): string[] =>
   grupo.opciones.map((o) => o.id).filter((id) => opciones.includes(id));
 

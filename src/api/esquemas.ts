@@ -24,6 +24,8 @@ export const esquemaOpciones = z.object({
   dictado: z.boolean(),
   pedir_nombre: z.boolean(),
   sugerir_bebidas: z.boolean(),
+  /** Número de operación en tarjeta, Yape y Plin. Las copias guardadas antes de esta opción no lo traen. */
+  pedir_operacion: z.boolean().default(false),
 });
 
 export const esquemaVinculacion = z.object({
@@ -71,7 +73,7 @@ const esquemaOpcion = z.object({
 const esquemaGrupoOpciones = z.object({
   id: z.string(),
   pregunta: z.string(),
-  /** Cuántas opciones se eligen. 1 y 1 = una sola, obligatoria; 0 y 2 = hasta dos extras. */
+  /** Cuántas opciones se eligen. 1 y 1 = una sola, obligatoria; 0 y 2 = hasta dos extras. El ERP manda 0 si no cambia el precio. */
   minimo: z.number().int().nonnegative(),
   maximo: z.number().int().positive(),
   /** Variantes a las que aplica; null = todas. Ej.: la presa solo se pregunta en 1/8 y 1/4. */

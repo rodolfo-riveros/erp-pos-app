@@ -28,13 +28,11 @@ export function prepararPruebas() {
   afterEach(() => act(async () => clienteConsultas.clear()));
 }
 
-/** 1/4 pierna, 1/8 pecho, papas e Inca Kola: 4 productos. */
+/** 1/4, 1/8, papas e Inca Kola: 4 productos, un toque cada uno. */
 export async function armarPedido() {
   await tocar('Nuevo pedido');
   await tocar(/^1\/4 de pollo/);
-  await tocar(/^Parte pierna/);
   await tocar(/^1\/8 de pollo/);
-  await tocar('Pecho');
   await tocar(/^Porción de papas/);
   await tocar(/^Inca Kola 1 litro/);
 }

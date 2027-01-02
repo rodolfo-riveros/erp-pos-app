@@ -6,7 +6,6 @@ import { buscarTarjeta, grupoPendiente, type Tarjeta } from '@/features/carta/ca
 export type Pregunta =
   | { tipo: 'opcion'; linea: Linea; tarjeta: Tarjeta; grupo: GrupoOpciones }
   | { tipo: 'sugerencia'; bebidas: Tarjeta[] }
-  | { tipo: 'atencion' }
   | { tipo: 'nombre' };
 
 /** Bebidas a ofrecer: ninguna si el pedido ya lleva una o si no quedan disponibles. */
@@ -29,7 +28,6 @@ export function siguientePregunta(pedido: Pedido, carta: Carta, opciones: Opcion
     const bebidas = bebidasSugeridas(pedido, carta);
     if (bebidas.length > 0) return { tipo: 'sugerencia', bebidas };
   }
-  if (pedido.tipoAtencion === null && opciones.atenciones.length > 1) return { tipo: 'atencion' };
   if (opciones.pedir_nombre && pedido.nombreCliente === null) return { tipo: 'nombre' };
   return null;
 }

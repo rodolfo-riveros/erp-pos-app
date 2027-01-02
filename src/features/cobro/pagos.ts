@@ -31,13 +31,14 @@ export function pagoEfectivo(recibido: Centimos, falta: Centimos): PagoNuevo | n
   };
 }
 
-/** Tarjeta, Yape y Plin no dan vuelto y exigen el número de operación. */
-export function pagoConOperacion(
+/** Tarjeta, Yape y Plin no dan vuelto. `operacion` es null si el negocio no pide el número. */
+export function pagoSinVuelto(
   medio: Exclude<Medio, 'efectivo'>,
   monto: Centimos | null,
-  operacion: string,
+  operacion: string | null,
   falta: Centimos,
 ): PagoNuevo | null {
-  if (monto === null || monto <= 0 || monto > falta || !/^[A-Za-z0-9-]{3,20}$/.test(operacion)) return null;
+  if (monto === null || monto <= 0 || monto > falta) return null;
+  if (operacion !== null && !/^[A-Za-z0-9-]{3,20}$/.test(operacion)) return null;
   return { medio, monto_centimos: monto, recibido_centimos: null, numero_operacion: operacion };
 }

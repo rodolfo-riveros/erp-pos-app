@@ -20,3 +20,20 @@ export function baseDesdeDireccion(direccion: string, enDesarrollo: boolean = __
   if (texto.startsWith('http://')) return null;
   return DOMINIO.test(host) ? `https://${host}/api/v1` : null;
 }
+
+const PREFIJO_QR = /^erppos:\/\/vincular\?servidor=([^&]+)$/;
+
+/**
+ * Dirección que trae el QR del ERP (Equipos). Null si es otro QR: a ese servidor se le manda la contraseña,
+ * así que no se acepta cualquier dirección.
+ */
+export function direccionDeQr(texto: string, enDesarrollo: boolean = __DEV__): string | null {
+  const servidor = PREFIJO_QR.exec(texto.trim())?.[1];
+  if (!servidor) return null;
+  try {
+    const direccion = decodeURIComponent(servidor);
+    return baseDesdeDireccion(direccion, enDesarrollo) ? direccion : null;
+  } catch {
+    return null;
+  }
+}

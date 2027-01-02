@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "erp-pos-app",
+    "name": "Mi Punto",
     "slug": "erp-pos-app",
     "scheme": "erppos",
     "version": "1.0.0",
@@ -13,8 +13,15 @@
     },
     "android": {
       "package": "com.erppos.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#381028",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#A01822",
+          "backgroundColor": "#381028",
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
         }
@@ -45,6 +52,14 @@
             "com.google.android.as",
             "com.google.android.tts"
           ]
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite escanear el QR para vincular el equipo.",
+          "microphonePermission": "Permite dictar el pedido.",
+          "recordAudioAndroid": false
         }
       ],
       "react-native-thermal-printer-driver",

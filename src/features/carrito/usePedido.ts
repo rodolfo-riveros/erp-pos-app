@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import type { TipoAtencion } from '@/api/esquemas';
+import type { Opciones, TipoAtencion } from '@/api/esquemas';
 
 import {
   agregarLinea,
@@ -26,13 +26,12 @@ const esquemaPedido = z.object({
       nota: z.string().nullable(),
       nombre: z.string(),
       detalle: z.string(),
-      ilustracion: z.string().nullable(),
-      fotoUrl: z.string().nullable(),
       esBebida: z.boolean(),
       precioUnitario: z.number().int().nonnegative(),
     }),
   ),
   sugerenciaVista: z.boolean(),
+  /** null = la primera que ofrece el negocio. */
   tipoAtencion: z.enum(['aqui', 'llevar']).nullable(),
   /** null = no se preguntó todavía; "" = prefirió no darlo. */
   nombreCliente: z.string().nullable(),
@@ -42,6 +41,10 @@ export type Pedido = z.infer<typeof esquemaPedido>;
 
 export const PEDIDO_VACIO: Pedido = { lineas: [], sugerenciaVista: false, tipoAtencion: null, nombreCliente: null };
 
+/** No se pregunta: vale la primera que ofrece el negocio, salvo que el cajero la cambie. */
+export const atencionDe = ({ tipoAtencion }: Pick<Pedido, 'tipoAtencion'>, { atenciones }: Opciones): TipoAtencion =>
+  tipoAtencion && atenciones.includes(tipoAtencion) ? tipoAtencion : (atenciones[0] ?? 'aqui');
+
 type Acciones = {
   agregar: (linea: Linea) => void;
   cantidad: (clave: string, cantidad: number) => void;
@@ -49,7 +52,7 @@ type Acciones = {
   reemplazar: (clave: string, linea: Linea) => void;
   aceptarDiferencias: (d: Diferencias) => void;
   verSugerencia: () => void;
-  atencion: (tipo: TipoAtencion | null) => void;
+  atencion: (tipo: TipoAtencion) => void;
   nombrar: (nombre: string | null) => void;
   /** Reemplaza el detalle completo, por ejemplo al aceptar un dictado. */
   definir: (lineas: Linea[]) => void;

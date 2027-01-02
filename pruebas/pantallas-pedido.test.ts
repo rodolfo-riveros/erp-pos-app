@@ -9,6 +9,7 @@ prepararPruebas();
 
 test('ingreso: vincula el equipo y entra con PIN', async () => {
   await abrirApp({ conPersona: false });
+  await tocar('Escribir la dirección');
   await fireEvent.changeText(await screen.findByLabelText('Dirección del negocio'), ACCESO_DEMO.direccion);
   await fireEvent.changeText(screen.getByLabelText('Usuario o correo'), ACCESO_DEMO.usuario);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), ACCESO_DEMO.clave);
@@ -19,26 +20,39 @@ test('ingreso: vincula el equipo y entra con PIN', async () => {
   expect(screen.getByRole('button', { name: 'Rosa' })).toBeOnTheScreen();
 });
 
-test('pedido completo de 4 productos hasta el resumen', async () => {
+test('pedido de 4 productos: de la carta al cobro sin preguntas', async () => {
   simulado.ahora = () => new Date('2026-12-30T17:00:00Z');
   await abrirApp();
   await armarPedido();
   await tocar('Continuar');
-  // Ya hay bebida: no la sugiere y pasa directo a la atención.
-  await tocar('Para llevar');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cobrar S/ 59.00' })).toBeEnabled());
+  expect(screen.getByText('Base S/ 53.39')).toBeOnTheScreen();
+  expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual(['Nota de venta', 'Boleta', 'Factura']);
+  expect(screen.getByRole('radio', { name: 'Nota de venta' })).toBeChecked();
+  expect(screen.queryByRole('button', { name: 'Sin nombre' })).toBeNull();
+  // Un toque cambia la atención, sin salir de la pantalla.
+  await tocar('Para comer aquí');
+  expect(await screen.findByRole('button', { name: 'Para llevar' })).toBeOnTheScreen();
+});
+
+test('si el negocio lo activa, pregunta el nombre', async () => {
+  simulado.opciones = { pedir_nombre: true };
+  await abrirApp();
+  await armarPedido();
+  await tocar('Continuar');
   await fireEvent.changeText(await screen.findByLabelText('Nombre del cliente (opcional)'), 'Ana');
   await tocar('Continuar');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Cobrar S/ 59.00' })).toBeEnabled());
-  expect(screen.getByText('Base S/ 53.39')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Ana' })).toBeOnTheScreen();
 });
 
-test('sugiere bebida una sola vez y se salta con un toque', async () => {
+test('si el negocio lo activa, sugiere bebida una sola vez y se salta con un toque', async () => {
+  simulado.opciones = { sugerir_bebidas: true };
   await abrirApp();
   await tocar('Nuevo pedido');
   await tocar(/^Porción de papas/);
   await tocar('Continuar');
   expect(await screen.findByText('¿Desea agregar una bebida?')).toBeOnTheScreen();
   await tocar('No, gracias');
-  expect(await screen.findByText('¿Para comer aquí o para llevar?')).toBeOnTheScreen();
+  expect(await screen.findByRole('button', { name: /^Cobrar/ })).toBeOnTheScreen();
 });

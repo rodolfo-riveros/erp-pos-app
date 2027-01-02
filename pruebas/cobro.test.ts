@@ -5,7 +5,7 @@ import { ACCESO_DEMO, crearCartaDemo } from '@/api/simulado/datos';
 import { montoEnLetras } from '@/api/simulado/letras';
 import { reiniciarSimulado, simulado } from '@/api/simulado/servidor';
 import { crearIntento, ejecutarIntento, esDudoso, type Intento } from '@/features/cobro/cobrar';
-import { faltaPagar, pagoConOperacion, pagoEfectivo, sugerirEfectivo, vueltoDe } from '@/features/cobro/pagos';
+import { faltaPagar, pagoSinVuelto, pagoEfectivo, sugerirEfectivo, vueltoDe } from '@/features/cobro/pagos';
 import { COMPROBANTE_INICIAL, errorComprobante } from '@/features/comprobante/comprobante';
 import { useSesion } from '@/features/sesion/useSesion';
 import { leerMonto } from '@/lib/dinero';
@@ -68,7 +68,7 @@ describe('no duplicar nunca', () => {
   });
 
   test('pago mixto con corte entre un pago y otro', async () => {
-    const tarjeta = pagoConOperacion('tarjeta', 3000, '12345', 5000)!;
+    const tarjeta = pagoSinVuelto('tarjeta', 3000, '12345', 5000)!;
     const intento = crearIntento(venta(), [tarjeta, efectivo(5000, 2000)], uuid);
     simulado.perderRespuestas = 2;
     expect(await insistir(intento)).toMatchObject({ estado: 'pagada', pagado_centimos: 5000 });
@@ -137,17 +137,18 @@ test('un producto que se agota mientras se cobra detiene la venta', async () => 
 });
 
 describe('comprobante', () => {
-  const boleta = COMPROBANTE_INICIAL;
-  test('boleta de S/ 700.00 sin DNI pasa; de S/ 700.01 no', () => {
-    expect(errorComprobante(boleta, 70_000)).toBeNull();
-    expect(errorComprobante(boleta, 70_001)).toMatch('DNI');
-    expect(errorComprobante({ ...boleta, numero: '12345678', nombre: 'Ana' }, 70_001)).toBeNull();
+  const boleta = { ...COMPROBANTE_INICIAL, tipo: 'boleta' as const };
+  test('la boleta exige DNI y la factura RUC; la nota de venta no pide nada', () => {
+    expect(errorComprobante(boleta)).toMatch('DNI');
+    expect(errorComprobante({ ...boleta, numero: '12345678', nombre: 'Ana' })).toBeNull();
+    expect(errorComprobante({ ...boleta, tipo: 'factura' })).toMatch('RUC');
+    expect(errorComprobante(COMPROBANTE_INICIAL)).toBeNull();
   });
   test('RUC: válido, dígito incorrecto y longitud incorrecta', () => {
     expect(rucValido('20600000005')).toBe(true);
     expect(rucValido('20600000006')).toBe(false);
     expect(rucValido('2060000000')).toBe(false);
-    expect(errorComprobante({ ...boleta, tipo: 'factura', numero: '20600000005', nombre: '' }, 100)).toMatch('razón social');
+    expect(errorComprobante({ ...boleta, tipo: 'factura', numero: '20600000005', nombre: '' })).toMatch('razón social');
   });
 });
 
@@ -170,10 +171,12 @@ describe('pagos', () => {
     expect(faltaPagar(5900, [pagoEfectivo(2000, 5900)!])).toBe(3900);
     expect(pagoEfectivo(0, 5900)).toBeNull();
   });
-  test('tarjeta y Yape exigen operación y no pasan del total', () => {
-    expect(pagoConOperacion('yape', 5900, '', 5900)).toBeNull();
-    expect(pagoConOperacion('yape', 6000, '123456', 5900)).toBeNull();
-    expect(pagoConOperacion('yape', 5900, '123456', 5900)).not.toBeNull();
+  test('tarjeta y Yape no pasan del total y exigen operación solo si el negocio la pide', () => {
+    expect(pagoSinVuelto('yape', 5900, '', 5900)).toBeNull();
+    expect(pagoSinVuelto('yape', 5900, null, 5900)).toMatchObject({ monto_centimos: 5900, numero_operacion: null });
+    expect(pagoSinVuelto('yape', 6000, null, 5900)).toBeNull();
+    expect(pagoSinVuelto('yape', 6000, '123456', 5900)).toBeNull();
+    expect(pagoSinVuelto('yape', 5900, '123456', 5900)).not.toBeNull();
   });
   test('leer montos escritos', () => {
     expect(['12.5', '12,50', '12', '0.05', '12.505', 'abc', ''].map(leerMonto)).toEqual([1250, 1250, 1200, 5, null, null, null]);

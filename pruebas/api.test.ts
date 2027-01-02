@@ -105,7 +105,9 @@ describe('cotización', () => {
     expect(await cotizarVenta(pedido)).toMatchObject({ total_centimos: 5000, base_centimos: 4348, impuesto_centimos: 652 });
   });
 
-  test('rechaza una presa sin elegir y marca lo no disponible', async () => {
+  test('vende sin presa, rechaza si falta algo obligatorio y marca lo no disponible', async () => {
+    expect(await cotizarVenta([item('prd_pollo', 'var_cuarto', 1)])).toMatchObject({ total_centimos: 2500 });
+    simulado.carta.productos[0]!.grupos[0]!.minimo = 1;
     await expect(cotizarVenta([item('prd_pollo', 'var_cuarto', 1)])).rejects.toMatchObject({ codigo: 'falta_opcion' });
     const r = await cotizarVenta([item('prd_ensalada', 'var_ensalada', 1), item('prd_papas', 'var_papas', 1)]);
     expect(r.items.map((i) => i.disponible)).toEqual([false, true]);

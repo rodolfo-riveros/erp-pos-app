@@ -26,15 +26,9 @@ test('resumen: total, pedidos y promedio en céntimos enteros', () => {
   expect(resumenTurno({ ...turno, ventas_por_comprobante: [] }).promedio).toBe(0);
 });
 
-test('el 1/8 ofrece pierna, encuentro, pecho y ala', async () => {
+test('el 1/8 se agrega con un toque, sin preguntar la presa', async () => {
   await abrirApp();
   await tocar('Nuevo pedido');
   await tocar(/^1\/8 de pollo/);
-  for (const nombre of ['Pierna', 'Encuentro', 'Pecho', 'Ala']) expect(await screen.findByRole('button', { name: nombre })).toBeOnTheScreen();
-});
-
-test('un acceso del inicio abre la carta en esa categoría', async () => {
-  await abrirApp();
-  await tocar('Ver Bebidas');
-  expect(await screen.findByRole('button', { name: /^Cerveza Cusqueña/ })).toBeOnTheScreen();
+  expect(await screen.findByRole('button', { name: 'Ver pedido: 1 productos, S/ 15.00' })).toBeOnTheScreen();
 });

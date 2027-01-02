@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 
 import type { GrupoOpciones } from '@/api/esquemas';
 import { ACCESO_DEMO, crearCartaDemo } from '@/api/simulado/datos';
@@ -66,6 +66,7 @@ test('si el negocio tiene varios locales, pregunta en cuál está el equipo', as
     { id: '2', nombre: 'Norte' },
   ];
   await abrirApp({ conPersona: false });
+  await tocar('Escribir la dirección');
   await fireEvent.changeText(await screen.findByLabelText('Dirección del negocio'), ACCESO_DEMO.direccion);
   await fireEvent.changeText(screen.getByLabelText('Usuario o correo'), ACCESO_DEMO.usuario);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), ACCESO_DEMO.clave);
@@ -80,9 +81,5 @@ test('sin boletas configuradas parte del comprobante que sí se emite', async ()
   await tocar('Nuevo pedido');
   await tocar(/^Inca Kola 1 litro/);
   await tocar('Continuar');
-  await tocar('Para llevar');
-  await tocar('Seguir sin nombre');
-  await waitFor(() => expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeEnabled());
-  await tocar(/^Cobrar/);
   expect(await screen.findByRole('radio', { name: /^Nota de venta/ })).toBeChecked();
 });

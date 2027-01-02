@@ -12,8 +12,6 @@ export type Linea = {
   // Lo que el cajero vio al agregar. Si el servidor cotiza distinto, se avisa antes de cobrar.
   nombre: string;
   detalle: string;
-  ilustracion: string | null;
-  fotoUrl: string | null;
   esBebida: boolean;
   precioUnitario: Centimos;
 };
@@ -36,8 +34,6 @@ export function crearLinea(tarjeta: Tarjeta, opciones: readonly string[], cantid
     cantidad,
     nombre: variante.nombre,
     detalle: elegidas.map((o) => o.nombre).join(', '),
-    ilustracion: elegidas.find((o) => o.ilustracion)?.ilustracion ?? variante.ilustracion,
-    fotoUrl: elegidas.find((o) => o.foto_url)?.foto_url ?? variante.foto_url,
     esBebida: producto.es_bebida,
     precioUnitario: variante.precio_centimos + elegidas.reduce((s, o) => s + o.recargo_centimos, 0),
   };

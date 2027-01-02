@@ -5,12 +5,12 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { useCarta } from '@/api/consultas';
 import { crearLinea } from '@/features/carrito/carrito';
 import { usePedido } from '@/features/carrito/usePedido';
-import { buscarTarjeta, gruposDe } from '@/features/carta/carta';
+import { buscarTarjeta, gruposPorPreguntar } from '@/features/carta/carta';
 import { PreguntaOpcion } from '@/features/preguntas/PreguntaOpcion';
 import { Aviso } from '@/ui/Aviso';
 import { Cargando, Pantalla } from '@/ui/Pantalla';
 
-/** Al tocar un producto con opciones (presa, sabor, extras), una pregunta por pantalla. */
+/** Al tocar un producto con opciones que cambian su precio, una pregunta por pantalla. */
 export default function Opciones() {
   const { producto = '', variante = '' } = useLocalSearchParams<{ producto: string; variante: string }>();
   const carta = useCarta();
@@ -19,7 +19,7 @@ export default function Opciones() {
   const [respuestas, setRespuestas] = useState<string[][]>([]);
 
   const tarjeta = carta.data ? buscarTarjeta(carta.data, producto, variante) : null;
-  const grupos = tarjeta ? gruposDe(tarjeta.producto, tarjeta.variante.id) : [];
+  const grupos = tarjeta ? gruposPorPreguntar(tarjeta.producto, tarjeta.variante.id) : [];
   const grupo = grupos[respuestas.length];
 
   const elegir = (opciones: string[]) => {

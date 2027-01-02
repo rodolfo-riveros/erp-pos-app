@@ -41,3 +41,8 @@ jest.mock('expo-speech-recognition', () => ({
 }));
 // jest-expo simula Expo Go; las pruebas cubren la app instalada, que sí trae ticketera y dictado.
 jest.mock('expo/src/environment/ExpoGo', () => ({ isRunningInExpoGo: () => false, getExpoGoProjectConfig: () => null }));
+
+jest.mock('expo-camera', () => ({
+  CameraView: 'CameraView',
+  useCameraPermissions: jest.fn(() => [{ granted: true, canAskAgain: true }, jest.fn()]),
+}));

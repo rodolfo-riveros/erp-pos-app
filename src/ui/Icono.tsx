@@ -22,6 +22,7 @@ const TRAZOS = {
   ajustes: 'M4 7h9M17 7h3M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 17h3M11 17h9M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   microfono: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
   detener: 'M7 7h10v10H7z',
+  cambiar: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
   chat: 'M4 20l1.5-4A8 8 0 1 1 9 19z',
   borrar: 'M20 6H9l-6 6 6 6h11zM12.5 9.5l5 5M17.5 9.5l-5 5',
 } as const;

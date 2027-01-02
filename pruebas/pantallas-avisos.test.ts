@@ -22,8 +22,6 @@ test('precio nuevo y producto agotado: avisa y bloquea el cobro hasta aceptar', 
   simulado.carta.productos[0]!.variantes[1]!.precio_centimos = 2700;
   simulado.carta.productos.find((p) => p.id === 'prd_papas')!.disponible = false;
   await tocar('Continuar');
-  await tocar('Para comer aquí');
-  await tocar('Seguir sin nombre');
   expect(await screen.findByText('1/4 de pollo con papas: antes S/ 25.00, ahora S/ 27.00.')).toBeOnTheScreen();
   expect(screen.getByText('Porción de papas: ya no está disponible.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
@@ -36,8 +34,6 @@ test('sin internet: conserva el pedido y la carta, pero no deja cobrar', async (
   await armarPedido();
   simulado.sinRed = true;
   await tocar('Continuar');
-  await tocar('Para llevar');
-  await tocar('Seguir sin nombre');
   expect(await screen.findByText('Sin conexión', {}, { timeout: 4000 })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
   const reintentar = await screen.findByRole('button', { name: 'Reintentar' }, { timeout: 4000 });

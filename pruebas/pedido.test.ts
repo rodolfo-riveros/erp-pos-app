@@ -11,12 +11,12 @@ import {
   totalProvisional,
   type Linea,
 } from '@/features/carrito/carrito';
-import { PEDIDO_VACIO, type Pedido } from '@/features/carrito/usePedido';
-import { buscarTarjeta, filtrarTarjetas, tarjetasDe } from '@/features/carta/carta';
+import { PEDIDO_VACIO, atencionDe, type Pedido } from '@/features/carrito/usePedido';
+import { buscarTarjeta, filtrarTarjetas, gruposPorPreguntar, tarjetasDe } from '@/features/carta/carta';
 import { siguientePregunta } from '@/features/preguntas/preguntas';
 
 const carta = crearCartaDemo();
-const { opciones } = CONFIGURACION_DEMO;
+const opciones = { ...CONFIGURACION_DEMO.opciones, pedir_nombre: true, sugerir_bebidas: true };
 const tarjeta = (p: string, v: string) => buscarTarjeta(carta, p, v)!;
 const cuarto = (opcion = 'opc_pierna') => crearLinea(tarjeta('prd_pollo', 'var_cuarto'), [opcion]);
 const papas = () => crearLinea(tarjeta('prd_papas', 'var_papas'), []);
@@ -83,26 +83,37 @@ describe('buscador', () => {
 describe('preguntas', () => {
   const pedido = (p: Partial<Pedido>): Pedido => ({ ...PEDIDO_VACIO, ...p });
 
-  test('orden: opción que falta, sugerencia, atención, nombre y resumen', () => {
+  test('orden: opción obligatoria, sugerencia, nombre y resumen', () => {
+    const exige = crearCartaDemo();
+    exige.productos[0]!.grupos[0]!.minimo = 1;
     const sinPresa = crearLinea(tarjeta('prd_pollo', 'var_cuarto'), []);
-    expect(siguientePregunta(pedido({ lineas: [sinPresa] }), carta, opciones)?.tipo).toBe('opcion');
+    expect(siguientePregunta(pedido({ lineas: [sinPresa] }), exige, opciones)?.tipo).toBe('opcion');
     const base = { lineas: [cuarto()] };
     expect(siguientePregunta(pedido(base), carta, opciones)?.tipo).toBe('sugerencia');
-    expect(siguientePregunta(pedido({ ...base, sugerenciaVista: true }), carta, opciones)?.tipo).toBe('atencion');
-    const conAtencion = { ...base, sugerenciaVista: true, tipoAtencion: 'llevar' as const };
-    expect(siguientePregunta(pedido(conAtencion), carta, opciones)?.tipo).toBe('nombre');
-    expect(siguientePregunta(pedido({ ...conAtencion, nombreCliente: '' }), carta, opciones)).toBeNull();
+    const conBebidaVista = { ...base, sugerenciaVista: true };
+    expect(siguientePregunta(pedido(conBebidaVista), carta, opciones)?.tipo).toBe('nombre');
+    expect(siguientePregunta(pedido({ ...conBebidaVista, nombreCliente: '' }), carta, opciones)).toBeNull();
   });
 
   test('no sugiere bebida si ya hay una, ni bebidas agotadas', () => {
-    expect(siguientePregunta(pedido({ lineas: [cuarto(), inca()] }), carta, opciones)?.tipo).toBe('atencion');
+    expect(siguientePregunta(pedido({ lineas: [cuarto(), inca()] }), carta, opciones)?.tipo).toBe('nombre');
     const agotada = crearCartaDemo();
     agotada.productos.filter((p) => p.es_bebida).forEach((p) => (p.disponible = false));
-    expect(siguientePregunta(pedido({ lineas: [cuarto()] }), agotada, opciones)?.tipo).toBe('atencion');
+    expect(siguientePregunta(pedido({ lineas: [cuarto()] }), agotada, opciones)?.tipo).toBe('nombre');
   });
 
-  test('el pollo entero no pregunta la presa', () => {
-    const entero = crearLinea(tarjeta('prd_pollo', 'var_entero'), []);
-    expect(siguientePregunta(pedido({ lineas: [entero, inca()] }), carta, opciones)?.tipo).toBe('atencion');
+  test('de inicio no pregunta nada, tampoco la presa; lo que cambia el precio sí', () => {
+    const sinPresa = crearLinea(tarjeta('prd_pollo', 'var_cuarto'), []);
+    expect(siguientePregunta(pedido({ lineas: [sinPresa] }), carta, CONFIGURACION_DEMO.opciones)).toBeNull();
+    const pollo = crearCartaDemo().productos[0]!;
+    expect(gruposPorPreguntar(pollo, 'var_cuarto')).toEqual([]);
+    pollo.grupos[0]!.opciones[0]!.recargo_centimos = 200;
+    expect(gruposPorPreguntar(pollo, 'var_cuarto')).toHaveLength(1);
+  });
+
+  test('la atención parte de la primera del negocio y respeta la elegida si aún se ofrece', () => {
+    expect(atencionDe({ tipoAtencion: null }, opciones)).toBe('aqui');
+    expect(atencionDe({ tipoAtencion: 'llevar' }, opciones)).toBe('llevar');
+    expect(atencionDe({ tipoAtencion: 'aqui' }, { ...opciones, atenciones: ['llevar'] })).toBe('llevar');
   });
 });

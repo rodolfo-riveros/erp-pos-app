@@ -1,7 +1,7 @@
 import { Redirect, router, useIsFocused } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -10,6 +10,7 @@ import { useCaja, useCarta, useConfiguracion } from '@/api/consultas';
 import { contarUnidades, totalProvisional } from '@/features/carrito/carrito';
 import { usePedido } from '@/features/carrito/usePedido';
 import { useCobro } from '@/features/cobro/useCobro';
+import { COMPROBANTE_INICIAL } from '@/features/comprobante/comprobante';
 import { useImpresion } from '@/features/impresion/useImpresion';
 import { useNegocio } from '@/features/negocio/useNegocio';
 import { useSesion } from '@/features/sesion/useSesion';
@@ -22,10 +23,11 @@ import { Logo } from '@/ui/Logo';
 import { Texto } from '@/ui/Texto';
 import { useTostadaSi } from '@/ui/tostadas';
 
-const ROL = { cajero: 'Cajero', tomador: 'Tomador de pedido', administrador: 'Administrador' } as const;
-
 export default function Inicio() {
   const tableta = useWindowDimensions().width >= ANCHO_TABLETA;
+  const { top, left, right } = useSafeAreaInsets();
+  /** El dibujo de la sombra no crece solo cuando la portada cambia de tamaño: se rehace con la medida real. */
+  const [medida, setMedida] = useState({ width: 0, height: 0 });
   const persona = useSesion((s) => s.sesion?.persona);
   const nombre = useSesion((s) => s.equipo?.negocio ?? '');
   const negocio = useNegocio((s) => s.negocio);
@@ -35,11 +37,7 @@ export default function Inicio() {
   const vaciar = usePedido((s) => s.vaciar);
   useConfiguracion();
   const caja = useCaja();
-  const carta = useCarta().data; // También adelanta la descarga para que la carta abra al instante.
-  const accesos = (carta?.categorias ?? []).map((categoria) => ({
-    categoria,
-    foto: carta?.productos.find((p) => p.categoria_id === categoria.id)?.variantes[0]?.foto_url ?? null,
-  }));
+  useCarta(); // Adelanta la descarga para que la carta abra al instante.
 
   const ajustes = useImpresion((s) => s.ajustes);
   const estadoImpresora = useImpresion((s) => s.estado);
@@ -72,8 +70,13 @@ export default function Inicio() {
 
   const valorCaja = caja.data ? (caja.data.abierta ? 'Abierta' : 'Cerrada') : caja.isError ? 'Sin datos' : 'Consultando';
   const hayPedido = lineas.length > 0;
+  const unidades = contarUnidades(lineas);
+  const enCurso = formatearSoles(totalProvisional(lineas));
+  const portada = negocio?.portada_url;
   const nuevo = () => {
     vaciar();
+    // Un pedido abandonado no deja su comprobante ni su cliente al siguiente.
+    useCobro.getState().elegir(COMPROBANTE_INICIAL);
     router.push('/carta');
   };
   const confirmarNuevo = () =>
@@ -83,148 +86,161 @@ export default function Inicio() {
     ]);
 
   return (
-    <SafeAreaView style={estilos.fondo} edges={['top', 'left', 'right']}>
+    <View style={estilos.fondo}>
       <StatusBar style={enFoco ? 'light' : 'dark'} />
-      <View style={[estilos.cuerpo, tableta && estilos.cuerpoTableta]}>
-        <View style={[estilos.portada, tableta && estilos.portadaTableta]}>
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            {negocio?.portada_url ? <FotoProducto fotoUrl={negocio.portada_url} ilustracion={null} tamano={200} /> : null}
-            <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <ScrollView
+        style={estilos.fondo}
+        contentContainerStyle={[estilos.cuerpo, tableta && estilos.enFila]}
+        alwaysBounceVertical={false}>
+        <View style={[estilos.portada, tableta && estilos.portadaTableta, { paddingTop: top + 12, paddingLeft: left + 20 }]}>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setMedida(e.nativeEvent.layout)}>
+            {portada ? <FotoProducto fotoUrl={portada} ilustracion={null} tamano={200} /> : null}
+            {/* Sobre la foto, la sombra hace legible el texto; sobre el color de la marca basta un tono. */}
+            <Svg key={`${medida.width}x${medida.height}`} width={medida.width} height={medida.height} style={estilos.sombra}>
               <Defs>
                 <LinearGradient id="sombra" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={tema.color.tinta} stopOpacity={0.72} />
-                  <Stop offset="0.45" stopColor={tema.color.tinta} stopOpacity={0.12} />
-                  <Stop offset="1" stopColor={tema.color.tinta} stopOpacity={0.88} />
+                  <Stop offset="0" stopColor={tema.color.tinta} stopOpacity={portada ? 0.7 : 0} />
+                  <Stop offset="0.4" stopColor={tema.color.tinta} stopOpacity={portada ? 0.1 : 0} />
+                  <Stop offset="1" stopColor={tema.color.tinta} stopOpacity={portada ? 0.9 : 0.35} />
                 </LinearGradient>
               </Defs>
-              <Rect width="100%" height="100%" fill="url(#sombra)" />
+              <Rect width={medida.width} height={medida.height} fill="url(#sombra)" />
             </Svg>
           </View>
+
           <View style={estilos.marca}>
             {negocio?.logo_url ? <Logo url={negocio.logo_url} /> : null}
-            <Texto tipo="titular" tamano={28} color={tema.color.sobreMarca} numberOfLines={1} style={estilos.flexible}>
-              {negocio?.nombre ?? nombre}
+            <Texto tipo="titular" tamano={26} color={tema.color.sobreMarca} numberOfLines={2} style={estilos.flexible}>
+              {negocio?.lema ?? '¿Qué va a pedir?'}
             </Texto>
             {persona ? (
-              <Boton
-                icono="persona"
-                texto={persona.nombre}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={persona.nombre}
+                accessibilityHint="Cambia de persona"
                 onPress={() => void cambiarPersona()}
-                style={estilos.persona}
-              />
+                style={({ pressed }) => [estilos.persona, pressed && estilos.personaPresionada]}>
+                <Icono nombre="persona" tamano={24} color={tema.color.sobreTinta} />
+              </Pressable>
             ) : null}
           </View>
-          <Texto tipo="titular" tamano={tableta ? 68 : 50} color={tema.color.sobreMarca} style={estilos.lema}>
-            {negocio?.lema ?? '¿Qué va a pedir?'}
+
+          <Texto tipo="titular" tamano={tableta ? 72 : 60} color={tema.color.sobreMarca} style={estilos.nombre}>
+            {negocio?.nombre ?? nombre}
           </Texto>
         </View>
 
-        <ScrollView style={estilos.panel} contentContainerStyle={estilos.panelContenido}>
+        <View style={[estilos.panel, tableta && estilos.panelTableta, { paddingRight: right + 20 }]}>
+          {enLinea ? null : <Texto color={tema.color.aviso}>Sin internet: puede armar el pedido, pero no cobrar.</Texto>}
+
           {hayPedido ? (
-            <>
-              <Boton
-                grande
-                texto={`Continuar pedido, ${formatearSoles(totalProvisional(lineas))}`}
-                onPress={() => router.push('/carta')}
-              />
-              <Boton
-                variante="secundario"
-                icono="mas"
-                texto="Nuevo pedido"
-                onPress={confirmarNuevo}
-              />
-              <Texto color={tema.color.apagado}>Hay {contarUnidades(lineas)} en el pedido en curso.</Texto>
-            </>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Continuar pedido, ${unidades} en el pedido, ${enCurso}`}
+              onPress={() => router.push('/carta')}
+              style={({ pressed }) => [estilos.continuar, pressed && estilos.continuarPresionado]}>
+              <View style={estilos.flexible}>
+                <Texto tipo="fuerte" tamano={22} color={tema.color.sobreMarca} numberOfLines={1} adjustsFontSizeToFit>
+                  Continuar pedido
+                </Texto>
+                <Texto color={tema.color.sobreMarca}>{unidades === 1 ? '1 producto' : `${unidades} productos`}</Texto>
+              </View>
+              <Texto tipo="titular" tamano={32} color={tema.color.sobreMarca}>
+                {enCurso}
+              </Texto>
+            </Pressable>
           ) : (
             <Boton grande icono="mas" texto="Nuevo pedido" onPress={nuevo} style={estilos.nuevo} />
           )}
 
-          {enLinea ? null : <Texto color={tema.color.aviso}>Sin internet: puede armar el pedido, pero no cobrar.</Texto>}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Caja: ${valorCaja}`}
-            onPress={() => router.push('/caja')}
-            style={({ pressed }) => [estilos.caja, pressed && { backgroundColor: tema.color.controlSuave }]}>
-            <Icono nombre="caja" tamano={24} />
-            <Texto tipo="fuerte" style={estilos.flexible}>
-              Caja
-            </Texto>
-            <Texto tipo="fuerte">{valorCaja}</Texto>
-            <View style={estilos.girado}>
-              <Icono nombre="atras" tamano={18} color={tema.color.apagado} />
-            </View>
-          </Pressable>
-
-          {accesos.length > 0 ? (
-            <View style={estilos.carta}>
-              <Texto tipo="fuerte" tamano={20}>
-                Directo a la carta
-              </Texto>
-              <View style={estilos.accesos}>
-                {accesos.map(({ categoria, foto }) => (
-                  <Pressable
-                    key={categoria.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ver ${categoria.nombre}`}
-                    onPress={() => router.push({ pathname: '/carta', params: { categoria: categoria.id } })}
-                    style={({ pressed }) => [estilos.acceso, pressed && { borderColor: tema.color.marca }]}>
-                    <View style={estilos.fotoAcceso}>
-                      <FotoProducto fotoUrl={foto} ilustracion={null} tamano={64} />
-                    </View>
-                    <Texto tipo="fuerte" tamano={16} numberOfLines={2} style={estilos.nombreAcceso}>
-                      {categoria.nombre}
-                    </Texto>
-                  </Pressable>
-                ))}
+          <View style={estilos.fila}>
+            {hayPedido ? (
+              <Boton variante="secundario" texto="Nuevo pedido" onPress={confirmarNuevo} style={estilos.mitad} />
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Caja: ${valorCaja}`}
+              onPress={() => router.push('/caja')}
+              style={({ pressed }) => [estilos.mitad, estilos.caja, pressed && estilos.cajaPresionada]}>
+              <Icono nombre="caja" tamano={24} />
+              <View style={estilos.encoge}>
+                <Texto tipo="fuerte" tamano={18} numberOfLines={1}>
+                  Caja
+                </Texto>
+                <Texto tamano={14} color={caja.data && !caja.data.abierta ? tema.color.aviso : tema.color.apagado} numberOfLines={1}>
+                  {valorCaja}
+                </Texto>
               </View>
-            </View>
+            </Pressable>
+          </View>
+
+          {esSimulado ? (
+            <Texto tamano={14} color={tema.color.apagado}>
+              Servidor simulado
+            </Texto>
           ) : null}
-          <Texto tamano={14} color={tema.color.apagado}>
-            {[persona ? ROL[persona.rol] : null, esSimulado ? 'Servidor simulado' : null].filter(Boolean).join('. ')}
-          </Texto>
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const estilos = crearEstilos(() => ({
-  fondo: { flex: 1, backgroundColor: tema.color.tinta },
-  cuerpo: { flex: 1 },
-  cuerpoTableta: { flexDirection: 'row' },
+  fondo: { flex: 1, backgroundColor: tema.color.fondo },
+  cuerpo: { flexGrow: 1 },
+  enFila: { flexDirection: 'row' },
   flexible: { flex: 1 },
-  portada: { height: 300, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14, overflow: 'hidden', backgroundColor: tema.color.marca },
-  portadaTableta: { height: 'auto', flex: 1.1, paddingHorizontal: 32, paddingTop: 20, paddingBottom: 32 },
+  encoge: { flexShrink: 1 },
+  fila: { flexDirection: 'row', gap: 12 },
+  // Llena lo que el panel deja libre; abajo reserva lo que el panel le monta encima.
+  portada: { flexGrow: 1, minHeight: 300, gap: 32, paddingRight: 20, paddingBottom: 48, overflow: 'hidden', backgroundColor: tema.color.marca },
+  portadaTableta: { flexBasis: 0, flexGrow: 1.2, paddingBottom: 36 },
+  sombra: { position: 'absolute', top: 0, left: 0 },
   marca: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  persona: { backgroundColor: tema.color.marcaPresionada, paddingHorizontal: 16 },
-  lema: { marginTop: 'auto', maxWidth: '86%' },
-  panel: { flex: 1, backgroundColor: tema.color.fondo },
-  panelContenido: { padding: 20, gap: 14, flexGrow: 1 },
-  nuevo: { minHeight: 84 },
-  caja: {
+  persona: {
+    width: tema.toque,
+    height: tema.toque,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: tema.radio.medio,
+    // Tinta a medias: se lee sobre cualquier foto sin taparla.
+    backgroundColor: `${tema.color.tinta}B3`,
+  },
+  personaPresionada: { backgroundColor: tema.color.tinta },
+  nombre: { marginTop: 'auto', maxWidth: '92%' },
+  panel: {
+    gap: 12,
+    marginTop: -24,
+    paddingTop: 20,
+    paddingLeft: 20,
+    paddingBottom: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: tema.color.fondo,
+  },
+  panelTableta: { flexBasis: 0, flexGrow: 1, marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, justifyContent: 'flex-end' },
+  nuevo: { minHeight: 84, borderRadius: tema.radio.grande },
+  continuar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 16,
+    minHeight: 84,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: tema.radio.grande,
+    backgroundColor: tema.color.marca,
+  },
+  continuarPresionado: { backgroundColor: tema.color.marcaPresionada },
+  mitad: { flex: 1, minHeight: 68, paddingHorizontal: 12 },
+  caja: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
     borderRadius: tema.radio.medio,
     borderWidth: 1,
     borderColor: tema.color.borde,
     backgroundColor: tema.color.superficie,
   },
-  girado: { transform: [{ rotate: '180deg' }] },
-  carta: { gap: 10 },
-  accesos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  acceso: {
-    flexBasis: '46%',
-    flexGrow: 1,
-    borderRadius: tema.radio.medio,
-    borderWidth: 2,
-    borderColor: tema.color.borde,
-    backgroundColor: tema.color.superficie,
-    overflow: 'hidden',
-  },
-  fotoAcceso: { height: 92, backgroundColor: tema.color.platillo },
-  nombreAcceso: { padding: 10 },
+  cajaPresionada: { backgroundColor: tema.color.controlSuave },
 }));

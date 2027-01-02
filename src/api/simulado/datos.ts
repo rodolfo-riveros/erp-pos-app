@@ -21,7 +21,7 @@ export const CONFIGURACION_DEMO: Configuracion = {
     color_marca: '#A01822',
     color_acento: '#D9A441',
   },
-  opciones: { atenciones: ['aqui', 'llevar'], dictado: true, pedir_nombre: true, sugerir_bebidas: true },
+  opciones: { atenciones: ['aqui', 'llevar'], dictado: true, pedir_nombre: false, sugerir_bebidas: false, pedir_operacion: false },
   tasas: [
     { tasa_pb: 1050, desde: '2022-09-01', hasta: '2026-12-31' },
     { tasa_pb: 1500, desde: '2027-01-01', hasta: null },
@@ -70,11 +70,11 @@ function opcion(id: string, nombre: string, foto: FotoDemo, descripcion: string 
   return { id, nombre, descripcion, recargo_centimos: 0, foto_url: fotoDemo(foto), ilustracion: null };
 }
 
-/** El 1/4 se corta en dos partes; así se pide en las pollerías del Perú. */
+/** El 1/4 se corta en dos partes. Con mínimo 0, como en el ERP: no se pregunta, pero se puede dictar. */
 const parte = (variantes: string[]): GrupoOpciones => ({
   id: 'grp_parte',
   pregunta: '¿Qué parte?',
-  minimo: 1,
+  minimo: 0,
   maximo: 1,
   variante_ids: variantes,
   opciones: [
@@ -87,7 +87,7 @@ const parte = (variantes: string[]): GrupoOpciones => ({
 const presa = (variantes: string[]): GrupoOpciones => ({
   id: 'grp_presa',
   pregunta: '¿Qué presa?',
-  minimo: 1,
+  minimo: 0,
   maximo: 1,
   variante_ids: variantes,
   opciones: [
@@ -268,5 +268,5 @@ export const EMPRESA_DEMO = {
 
 export const CLIENTES_DEMO: Cliente[] = [
   { numero: '20600000005', nombre: 'Cliente Simulado S.A.C.', direccion: 'Calle Simulada 456, Cusco' },
-  { numero: '12345678', nombre: 'Ana Prueba Simulada', direccion: null },
+  { numero: '12345678', nombre: 'Prueba Simulada Ana', direccion: null },
 ];

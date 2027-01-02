@@ -6,7 +6,13 @@ import { esquemaNegocio, esquemaOpciones, type Negocio, type Opciones } from '@/
 import { MARCA_INICIAL, aplicarMarca } from '@/tema/tema';
 
 const CLAVE = 'erp-pos/negocio';
-const OPCIONES_INICIALES: Opciones = { atenciones: ['aqui', 'llevar'], dictado: true, pedir_nombre: true, sugerir_bebidas: true };
+const OPCIONES_INICIALES: Opciones = {
+  atenciones: ['aqui', 'llevar'],
+  dictado: true,
+  pedir_nombre: false,
+  sugerir_bebidas: false,
+  pedir_operacion: false,
+};
 const esquemaCopia = z.object({ negocio: esquemaNegocio, opciones: esquemaOpciones });
 
 type EstadoNegocio = {

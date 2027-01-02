@@ -5,7 +5,7 @@ import { crearEstilos, tema } from '@/tema/tema';
 import { Icono } from './Icono';
 import { Texto } from './Texto';
 
-type Opcion<T extends string> = { valor: T; texto: string; detalle?: string };
+type Opcion<T extends string> = { valor: T; texto: string; detalle?: string; /** En fila, ocupa todo el ancho. */ ancha?: boolean };
 type Props<T extends string> = {
   opciones: Opcion<T>[];
   valor: T | null;
@@ -30,6 +30,7 @@ export function Seleccion<T extends string>({ opciones, valor, onElegir, fila }:
             style={({ pressed }) => [
               estilos.opcion,
               fila && estilos.enFila,
+              fila && o.ancha && estilos.ancha,
               marcada && estilos.marcada,
               pressed && estilos.presionada,
             ]}>
@@ -66,6 +67,7 @@ const estilos = crearEstilos(() => ({
     backgroundColor: tema.color.superficie,
   },
   enFila: { minHeight: 60, flexGrow: 1, flexBasis: '44%', justifyContent: 'center', paddingHorizontal: 10 },
+  ancha: { flexBasis: '100%' },
   marcada: { borderColor: tema.color.marca },
   presionada: { backgroundColor: tema.color.controlSuave },
   texto: { flex: 1 },

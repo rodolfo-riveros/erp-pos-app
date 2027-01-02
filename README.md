@@ -1,14 +1,14 @@
-# App de pedido y cobro para restaurantes
+# Mi Punto: app de pedido y cobro para restaurantes
 
 App Android para tomar pedidos, cobrar e imprimir el comprobante. La usan el mozo, el cajero y el dueño, cada uno con su PIN.
 
-Trabaja con el ERP en Laravel, [app-erp-restaurant](https://github.com/Jontonio/app-erp-restaurant): de ahí llegan la carta, los precios, las fotos y la marca del negocio. La misma app sirve para cualquier negocio.
+Trabaja con el ERP en Laravel, [app-erp-restaurant](https://github.com/Jontonio/app-erp-restaurant): de ahí llegan la carta, los precios y la marca del negocio. La misma app sirve para cualquier negocio.
 
 > Sin pago confirmado no se emite ni se imprime ningún comprobante.
 
 ## Qué hace
 
-- Pedido con fotos, opciones y notas, tocando la carta o por dictado.
+- Pedido desde una lista simple, tocando los productos o por dictado, y de ahí directo al cobro.
 - Cobro en efectivo, tarjeta, Yape, Plin o mixto. El cajero confirma los pagos de Yape y Plin.
 - Boleta, factura o nota de venta. El ERP las envía a SUNAT.
 - Apertura y cierre de caja, reimpresión y anulación.
@@ -41,6 +41,15 @@ npm run android
 4. Cada persona elige su nombre y pone su PIN.
 
 La instalación del ERP está en su propio README.
+
+## Crear el APK
+
+```sh
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile apk
+```
+
+EAS guarda la firma de la app: sin ella no se puede actualizar lo ya instalado. El APK solo se conecta a un ERP con dominio y `https`, no al de la red local. Para cada versión nueva, subir `versionCode` en `app.json`.
 
 ## Revisiones
 

@@ -13,7 +13,6 @@ import { useDictado } from '@/features/voz/useDictado';
 import { crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { Campo } from '@/ui/Campo';
-import { FotoProducto } from '@/ui/FotoProducto';
 import { Icono } from '@/ui/Icono';
 import { Cargando, Pantalla } from '@/ui/Pantalla';
 import { Seleccion } from '@/ui/Seleccion';
@@ -129,9 +128,6 @@ function Dictado({ carta }: { carta: Carta }) {
                   const detalle = [...opciones.map((o) => o.nombre), l.nota].filter(Boolean).join(', ');
                   return (
                     <View key={i} style={estilos.linea}>
-                      <View style={estilos.foto}>
-                        <FotoProducto fotoUrl={t?.variante.foto_url ?? null} ilustracion={t?.variante.ilustracion ?? null} tamano={42} />
-                      </View>
                       <Texto tipo="titular" tamano={26} style={estilos.cantidad}>
                         {l.cantidad}
                       </Texto>
@@ -239,7 +235,6 @@ const estilos = crearEstilos(() => ({
     backgroundColor: tema.color.superficie,
   },
   linea: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  foto: { width: 52, height: 52, borderRadius: tema.radio.chico, overflow: 'hidden', backgroundColor: tema.color.platillo },
   cantidad: { minWidth: 26, textAlign: 'center' },
   duda: { gap: 12, padding: 16, borderRadius: tema.radio.grande, backgroundColor: tema.color.fondoAviso },
   pie: { padding: 16 },

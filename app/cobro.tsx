@@ -1,17 +1,18 @@
 import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { useCaja, useConfiguracion } from '@/api/consultas';
 import type { Medio, PagoNuevo } from '@/api/esquemas';
 import { aItems, totalProvisional } from '@/features/carrito/carrito';
-import { usePedido } from '@/features/carrito/usePedido';
+import { atencionDe, usePedido } from '@/features/carrito/usePedido';
 import { crearIntento } from '@/features/cobro/cobrar';
-import { NOMBRE_MEDIO, faltaPagar, pagoConOperacion, pagoEfectivo, sugerirEfectivo, sumarPagos } from '@/features/cobro/pagos';
+import { NOMBRE_MEDIO, faltaPagar, pagoSinVuelto, pagoEfectivo, sugerirEfectivo } from '@/features/cobro/pagos';
 import { useCobro } from '@/features/cobro/useCobro';
 import { NOMBRE_COMPROBANTE, aComprobante, errorComprobante } from '@/features/comprobante/comprobante';
+import { useNegocio } from '@/features/negocio/useNegocio';
 import { useSesion } from '@/features/sesion/useSesion';
 import { formatearSoles, leerMonto, type Centimos } from '@/lib/dinero';
 import { ANCHO_TABLETA, crearEstilos, tema } from '@/tema/tema';
@@ -21,15 +22,13 @@ import { BotonIcono } from '@/ui/BotonIcono';
 import { Campo } from '@/ui/Campo';
 import { CodigoQr } from '@/ui/CodigoQr';
 import { Pantalla } from '@/ui/Pantalla';
-import { Seleccion } from '@/ui/Seleccion';
+import { Segmentos } from '@/ui/Segmentos';
 import { Texto } from '@/ui/Texto';
 import { useTostadaSi } from '@/ui/tostadas';
 
-const TEXTO_CONFIRMAR: Record<Exclude<Medio, 'efectivo'>, string> = {
-  tarjeta: 'Pago aprobado',
-  yape: 'El Yape llegó',
-  plin: 'El Plin llegó',
-};
+/** «Cobrar», «Agregar» y «Confirmar pago» quedan en el mismo lugar: un doble toque no debe registrar la venta. */
+const ESPERA_MS = 500;
+const BILLETES_A_LA_VISTA = 3;
 
 /** Como se escribe en un campo: sin "S/" ni comas. */
 const enTexto = (monto: Centimos) => formatearSoles(monto).replace(/S\/ |,/g, '');
@@ -37,6 +36,7 @@ const enTexto = (monto: Centimos) => formatearSoles(monto).replace(/S\/ |,/g, ''
 export default function Cobro() {
   const tableta = useWindowDimensions().width >= ANCHO_TABLETA;
   const pedido = usePedido();
+  const opciones = useNegocio((s) => s.opciones);
   const comprobante = useCobro((s) => s.comprobante);
   const empezar = useCobro((s) => s.empezar);
   const enLinea = useSesion((s) => s.enLinea);
@@ -49,11 +49,17 @@ export default function Cobro() {
   // El negocio puede no aceptar efectivo, o quitar un medio mientras se cobra.
   const medio = medios.some((m) => m.medio === elegido) ? elegido : (medios[0]?.medio ?? 'efectivo');
   const [recibidoTexto, setRecibidoTexto] = useState('');
+  /** null = paga todo lo que falta. */
   const [montoTexto, setMontoTexto] = useState<string | null>(null);
   const [operacion, setOperacion] = useState('');
   const [error, setError] = useState<string | null>(null);
   /** Se bloquea al primer toque, antes de que React vuelva a dibujar. */
   const enviado = useRef(false);
+  const listo = useRef(false);
+  useEffect(() => {
+    const reloj = setTimeout(() => (listo.current = true), ESPERA_MS);
+    return () => clearTimeout(reloj);
+  }, [pagos]);
 
   const total = totalProvisional(pedido.lineas);
   const bloqueo = !enLinea ? 'red' : caja.data && !caja.data.abierta ? 'caja' : null;
@@ -64,13 +70,15 @@ export default function Cobro() {
   );
 
   if (pedido.lineas.length === 0) return <Redirect href="/" />;
-  if (errorComprobante(comprobante, total)) return <Redirect href="/comprobante" />;
+  if (errorComprobante(comprobante)) return <Redirect href="/resumen" />;
 
   const falta = faltaPagar(total, pagos);
   const efectivo = medio === 'efectivo';
-  const recibido = leerMonto(recibidoTexto) ?? 0;
+  // Sin escribir nada, pagó el monto justo.
+  const exacto = recibidoTexto.trim() === '';
+  const recibido = exacto ? falta : (leerMonto(recibidoTexto) ?? 0);
   const monto = montoTexto === null ? falta : leerMonto(montoTexto);
-  const pago = efectivo ? pagoEfectivo(recibido, falta) : pagoConOperacion(medio, monto, operacion, falta);
+  const pago = efectivo ? pagoEfectivo(recibido, falta) : pagoSinVuelto(medio, monto, opciones.pedir_operacion ? operacion : null, falta);
   const completa = pago !== null && pago.monto_centimos === falta;
 
   const limpiarMedio = (nuevo: Medio) => {
@@ -87,15 +95,16 @@ export default function Cobro() {
   };
 
   const confirmar = () => {
-    if (enviado.current) return;
+    if (enviado.current || !listo.current) return;
     if (!pago) {
-      if (efectivo) setError('Elija o escriba cuánto recibió.');
+      if (efectivo) setError('Revise cuánto recibió.');
       else if (monto === null || monto <= 0 || monto > falta) setError(`Escriba un monto de hasta ${formatearSoles(falta)}.`);
       else setError('Anote el número de operación (mínimo 3 caracteres).');
       return;
     }
     const todos = [...pagos, pago];
     if (!completa) {
+      listo.current = false;
       setPagos(todos);
       limpiarMedio(medio);
       return;
@@ -104,7 +113,7 @@ export default function Cobro() {
     empezar(
       crearIntento(
         {
-          tipo_atencion: pedido.tipoAtencion ?? 'aqui',
+          tipo_atencion: atencionDe(pedido, opciones),
           nombre_cliente: pedido.nombreCliente || null,
           comprobante: aComprobante(comprobante),
           items: aItems(pedido.lineas),
@@ -123,18 +132,13 @@ export default function Cobro() {
     <Pantalla titulo="Cobro" contexto={NOMBRE_COMPROBANTE[comprobante.tipo]} onAtras={() => router.back()}>
       <View style={[estilos.columnas, tableta && estilos.enFila]}>
         <ScrollView style={estilos.flexible} contentContainerStyle={estilos.cuerpo} keyboardShouldPersistTaps="handled">
-          <View style={estilos.montos}>
-            <View style={estilos.flexible}>
-              <Texto color={tema.color.apagado}>{pagos.length > 0 ? 'Falta cobrar' : 'Total'}</Texto>
-              <Texto tipo="titular" tamano={56} numberOfLines={1} adjustsFontSizeToFit>
-                {formatearSoles(falta)}
-              </Texto>
-            </View>
-            {pagos.length > 0 ? (
-              <Texto color={tema.color.apagado}>
-                {formatearSoles(sumarPagos(pagos))} de {formatearSoles(total)}
-              </Texto>
-            ) : null}
+          <View style={estilos.total}>
+            <Texto color={tema.color.apagado}>
+              {pagos.length > 0 ? `Falta cobrar, de ${formatearSoles(total)}` : 'Total'}
+            </Texto>
+            <Texto tipo="titular" tamano={68} numberOfLines={1} adjustsFontSizeToFit>
+              {formatearSoles(falta)}
+            </Texto>
           </View>
 
           {pagos.map((p, i) => (
@@ -150,35 +154,57 @@ export default function Cobro() {
             </View>
           ))}
 
-          <Seleccion
-            fila
-            opciones={medios.map((m) => ({ valor: m.medio, texto: NOMBRE_MEDIO[m.medio] }))}
-            valor={medio}
-            onElegir={limpiarMedio}
-          />
+          {medios.length > 1 ? (
+            <Segmentos
+              opciones={medios.map((m) => ({ valor: m.medio, texto: NOMBRE_MEDIO[m.medio] }))}
+              valor={medio}
+              onElegir={limpiarMedio}
+            />
+          ) : null}
 
           {efectivo ? (
             <>
               <View style={estilos.billetes}>
-                <Boton variante="secundario" texto="Exacto" onPress={() => recibir(enTexto(falta))} style={estilos.billete} />
-                {sugerirEfectivo(falta).map((b) => (
-                  <Boton key={b} variante="secundario" texto={`S/ ${b / 100}`} onPress={() => recibir(enTexto(b))} style={estilos.billete} />
+                {[
+                  { texto: 'Exacto', valor: '' },
+                  ...sugerirEfectivo(falta)
+                    .slice(0, BILLETES_A_LA_VISTA)
+                    .map((b) => ({ texto: `S/ ${b / 100}`, valor: enTexto(b) })),
+                ].map((b) => (
+                  <Boton
+                    key={b.texto}
+                    variante="secundario"
+                    texto={b.texto}
+                    onPress={() => recibir(b.valor)}
+                    style={[estilos.billete, recibidoTexto === b.valor && estilos.elegido]}
+                  />
                 ))}
               </View>
-              <Campo etiqueta="Recibido" value={recibidoTexto} onChangeText={recibir} inputMode="decimal" selectTextOnFocus />
-              <View style={estilos.vuelto} accessible accessibilityLiveRegion="polite">
-                <Texto tipo="fuerte" tamano={20}>
-                  {recibido >= falta ? 'Vuelto' : 'Falta'}
-                </Texto>
-                <Texto tipo="titular" tamano={56} numberOfLines={1} adjustsFontSizeToFit style={estilos.montoVuelto}>
-                  {formatearSoles(Math.abs(recibido - falta))}
-                </Texto>
-              </View>
+              <Campo
+                etiqueta="Recibido"
+                placeholder="Otro monto"
+                value={recibidoTexto}
+                onChangeText={recibir}
+                inputMode="decimal"
+                selectTextOnFocus
+              />
+              {recibido !== falta ? (
+                <View style={estilos.vuelto} accessible accessibilityLiveRegion="polite">
+                  <Texto tipo="fuerte" tamano={20}>
+                    {recibido > falta ? 'Vuelto' : 'Falta'}
+                  </Texto>
+                  <Texto tipo="titular" tamano={48} numberOfLines={1} adjustsFontSizeToFit style={estilos.montoVuelto}>
+                    {formatearSoles(Math.abs(recibido - falta))}
+                  </Texto>
+                </View>
+              ) : null}
             </>
           ) : (
             <>
               {medio === 'tarjeta' ? (
-                <Texto tamano={18}>Cobre en el POS del banco. Cuando salga aprobado, anote el número de operación.</Texto>
+                <Texto color={tema.color.apagado} style={estilos.centro}>
+                  Cobre en el POS y confirme cuando salga aprobado.
+                </Texto>
               ) : qr || qrUrl ? (
                 <View style={estilos.qr}>
                   {qrUrl ? (
@@ -186,33 +212,39 @@ export default function Cobro() {
                   ) : qr ? (
                     <CodigoQr contenido={qr} tamano={190} />
                   ) : null}
-                  <Texto tipo="media" style={estilos.centro}>
-                    Muestre el QR y confirme que el pago llegó. Una captura no es prueba.
+                  <Texto color={tema.color.apagado} style={estilos.centro}>
+                    Confirme en su celular que el pago llegó.
                   </Texto>
                 </View>
               ) : (
                 <Aviso titulo={`El negocio no tiene QR de ${NOMBRE_MEDIO[medio]}`} lineas={['Se carga en el sistema, en App móvil.']} />
               )}
-              <Campo
-                etiqueta="Monto"
-                value={montoTexto ?? enTexto(falta)}
-                onChangeText={(t) => {
-                  setMontoTexto(t);
-                  setError(null);
-                }}
-                inputMode="decimal"
-                selectTextOnFocus
-              />
-              <Campo
-                etiqueta="Número de operación"
-                value={operacion}
-                onChangeText={(t) => {
-                  setOperacion(t.replace(/[^A-Za-z0-9-]/g, '').slice(0, 20));
-                  setError(null);
-                }}
-                autoCorrect={false}
-                inputMode="numeric"
-              />
+              {opciones.pedir_operacion ? (
+                <Campo
+                  etiqueta="Número de operación"
+                  value={operacion}
+                  onChangeText={(t) => {
+                    setOperacion(t.replace(/[^A-Za-z0-9-]/g, '').slice(0, 20));
+                    setError(null);
+                  }}
+                  autoCorrect={false}
+                  inputMode="numeric"
+                />
+              ) : null}
+              {montoTexto === null ? (
+                <Boton variante="texto" texto="Pagar solo una parte" onPress={() => setMontoTexto('')} />
+              ) : (
+                <Campo
+                  etiqueta="Monto de esta parte"
+                  value={montoTexto}
+                  onChangeText={(t) => {
+                    setMontoTexto(t);
+                    setError(null);
+                  }}
+                  inputMode="decimal"
+                  autoFocus
+                />
+              )}
             </>
           )}
         </ScrollView>
@@ -230,10 +262,8 @@ export default function Cobro() {
               bloqueo === 'caja'
                 ? 'Abrir caja'
                 : pago && !completa
-                ? `Agregar ${formatearSoles(pago.monto_centimos)}`
-                : efectivo
-                  ? 'Confirmar pago'
-                  : TEXTO_CONFIRMAR[medio]
+                  ? `Agregar ${formatearSoles(pago.monto_centimos)}`
+                  : 'Confirmar pago'
             }
             onPress={bloqueo === 'caja' ? () => router.push('/caja') : confirmar}
             deshabilitado={bloqueo === 'red'}
@@ -249,8 +279,8 @@ const estilos = crearEstilos(() => ({
   centro: { textAlign: 'center' },
   columnas: { flex: 1 },
   enFila: { flexDirection: 'row' },
-  cuerpo: { padding: 16, paddingTop: 0, gap: 14 },
-  montos: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  cuerpo: { padding: 16, paddingTop: 0, gap: 18 },
+  total: { alignItems: 'center', paddingVertical: 8 },
   pagado: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,9 +288,19 @@ const estilos = crearEstilos(() => ({
     borderRadius: tema.radio.medio,
     backgroundColor: tema.color.controlSuave,
   },
-  billetes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  billete: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 8 },
-  vuelto: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  billetes: { flexDirection: 'row', gap: 8 },
+  billete: { flex: 1, paddingHorizontal: 4, borderWidth: 2 },
+  elegido: { borderColor: tema.color.marca },
+  vuelto: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: tema.radio.medio,
+    backgroundColor: tema.color.controlSuave,
+  },
   montoVuelto: { flexShrink: 1 },
   qr: { alignItems: 'center', gap: 10 },
   imagenQr: { width: 260, height: 260 },

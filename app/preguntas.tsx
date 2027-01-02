@@ -25,18 +25,9 @@ export default function Preguntas() {
   const pregunta = carta.data ? siguientePregunta(pedido, carta.data, opciones) : null;
   const terminado = carta.data !== undefined && pregunta === null;
 
-  // Con una sola forma de atención no hay nada que preguntar.
-  const unica = opciones.atenciones.length === 1 ? opciones.atenciones[0] : undefined;
-  const { atencion } = pedido;
-  useEffect(() => {
-    if (unica) atencion(unica);
-  }, [unica, atencion]);
-
   useEffect(() => {
     if (terminado) router.replace('/resumen');
   }, [terminado]);
-
-  const atras = () => (pregunta?.tipo === 'nombre' && !unica ? pedido.atencion(null) : router.back());
 
   if (!pregunta) {
     return (
@@ -57,7 +48,7 @@ export default function Preguntas() {
   }
 
   return (
-    <Pantalla angosta onAtras={atras} contexto={pregunta.tipo === 'opcion' ? pregunta.linea.nombre : undefined}>
+    <Pantalla angosta onAtras={() => router.back()} contexto={pregunta.tipo === 'opcion' ? pregunta.linea.nombre : undefined}>
       {pregunta.tipo === 'opcion' ? (
         <PreguntaOpcion
           key={`${pregunta.linea.clave}/${pregunta.grupo.id}`}
@@ -87,13 +78,6 @@ export default function Preguntas() {
               }}
             />
           ))}
-        </MarcoPregunta>
-      ) : null}
-
-      {pregunta.tipo === 'atencion' ? (
-        <MarcoPregunta titulo="¿Para comer aquí o para llevar?">
-          <BotonOpcion texto="Para comer aquí" onPress={() => pedido.atencion('aqui')} />
-          <BotonOpcion texto="Para llevar" onPress={() => pedido.atencion('llevar')} />
         </MarcoPregunta>
       ) : null}
 

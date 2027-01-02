@@ -5,7 +5,6 @@ import { formatearSoles } from '@/lib/dinero';
 import { crearEstilos, tema } from '@/tema/tema';
 import { Boton } from '@/ui/Boton';
 import { BotonIcono } from '@/ui/BotonIcono';
-import { FotoProducto } from '@/ui/FotoProducto';
 import { Texto } from '@/ui/Texto';
 
 import type { Linea } from './carrito';
@@ -17,9 +16,6 @@ function FilaPedido({ linea }: { linea: Linea }) {
   return (
     <View style={estilos.linea}>
       <View style={estilos.fila}>
-        <View style={estilos.foto}>
-          <FotoProducto fotoUrl={linea.fotoUrl} ilustracion={linea.ilustracion} tamano={46} />
-        </View>
         <View style={estilos.datos}>
           <Texto tipo="fuerte" tamano={17}>
             {linea.nombre}
@@ -96,13 +92,6 @@ const estilos = crearEstilos(() => ({
   separador: { borderTopWidth: 1, borderTopColor: tema.color.borde },
   linea: { paddingVertical: 12, gap: 6 },
   fila: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  foto: {
-    width: 56,
-    height: 56,
-    borderRadius: tema.radio.chico,
-    backgroundColor: tema.color.platillo,
-    overflow: 'hidden',
-  },
   datos: { flex: 1, gap: 1 },
   controles: { flexDirection: 'row', alignItems: 'center' },
   nota: { marginRight: 'auto', paddingHorizontal: 8 },
