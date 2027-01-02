@@ -39,6 +39,8 @@ No construir comanda a cocina ni stock, ni dejar tablas o pantallas a medias par
 
 Expo Go no trae los módulos de ticketera y de voz. Por eso solo se importan desde `src/features/impresion/driver.ts` y `src/features/voz/reconocedor.ts`, que allí valen `null`; un import directo cierra la app.
 
+Al publicar una versión: subir `version` y `versionCode`, anotarla en `CHANGELOG.md` y colgar el APK en GitHub Releases, nunca en el repositorio (pasos en `README.md`).
+
 `npm run tipos` regenera antes las rutas tipadas: en Windows, Metro las escribe mal cuando hay subcarpetas en `app/`. No usar `tsc` solo.
 
 Librerías: siempre con `npx expo install`. No agregar ninguna fuera del requerimiento sin explicar por qué.

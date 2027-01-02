@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="88" alt="">
+
 # Mi Punto: app de pedido y cobro para restaurantes
 
 App Android para tomar pedidos, cobrar e imprimir el comprobante. La usan el mozo, el cajero y el dueño, cada uno con su PIN.
@@ -5,6 +7,22 @@ App Android para tomar pedidos, cobrar e imprimir el comprobante. La usan el moz
 Trabaja con el ERP en Laravel, [app-erp-restaurant](https://github.com/Jontonio/app-erp-restaurant): de ahí llegan la carta, los precios y la marca del negocio. La misma app sirve para cualquier negocio.
 
 > Sin pago confirmado no se emite ni se imprime ningún comprobante.
+
+| Inicio | Carta | Pedido | Cobro |
+| --- | --- | --- | --- |
+| ![Inicio con Nuevo pedido y Caja](docs/capturas/inicio.jpg) | ![Carta en lista con precios](docs/capturas/carta.jpg) | ![Resumen del pedido y comprobante](docs/capturas/resumen.jpg) | ![Cobro en efectivo, tarjeta, Yape o Plin](docs/capturas/cobro.jpg) |
+
+Los datos de las capturas son de prueba. Autor y licencia de la foto de portada: [créditos](assets/fotos/CREDITOS.md).
+
+## Descargar
+
+Todas las versiones, con sus cambios y su APK, están en [Releases](https://github.com/rodolfo-riveros/erp-pos-app/releases). El historial también está en [CHANGELOG.md](CHANGELOG.md).
+
+1. En el celular Android, abrir la versión más reciente y descargar el archivo `.apk`.
+2. Abrirlo y permitir la instalación desde el navegador.
+3. Escanear el QR que sale en el ERP, en Gestión > Equipos, y entrar con la cuenta del dueño.
+
+La app no funciona sola: necesita el ERP publicado en un dominio con `https`.
 
 ## Qué hace
 
@@ -42,14 +60,23 @@ npm run android
 
 La instalación del ERP está en su propio README.
 
-## Crear el APK
+## Publicar una versión
+
+1. En `app.json`, subir `version` (la que ve la gente) y `versionCode` (siempre uno más).
+2. Anotar los cambios en `CHANGELOG.md`.
+3. Crear el APK y descargarlo desde el enlace que entrega:
 
 ```sh
-npx eas-cli@latest login
 npx eas-cli@latest build -p android --profile apk
 ```
 
-EAS guarda la firma de la app: sin ella no se puede actualizar lo ya instalado. El APK solo se conecta a un ERP con dominio y `https`, no al de la red local. Para cada versión nueva, subir `versionCode` en `app.json`.
+4. Con los cambios ya en `master`, publicarlo en GitHub:
+
+```sh
+gh release create v1.0.1 mi-punto-1.0.1.apk --title "Mi Punto 1.0.1" --notes "Qué cambió"
+```
+
+El APK no se guarda en el repositorio. EAS conserva la firma de la app: con otra firma, Android no deja actualizar la ya instalada.
 
 ## Revisiones
 

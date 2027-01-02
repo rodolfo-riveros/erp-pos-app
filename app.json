@@ -74,6 +74,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "776186d1-7eca-41a8-b688-6981a6625026"
+      }
+    },
+    "owner": "rdo0711"
   }
 }
